@@ -58,6 +58,8 @@ jobs:
             project = matlab.project.createProject(Folder=pwd, Name="ClimateIAMExplorer");            
             addFolderIncludingChildFiles(project, 'tbx')
             addFolderIncludingChildFiles(project, 'tests')
+            addFolderIncludingChildFiles(project, fullfile(pwd, "examples", "Loan Portfolio Climate Stress Test") );
+            addFolderIncludingChildFiles(project, fullfile(pwd, "examples", "Pricing Weather Derivatives") )
             addPath(project, fullfile(pwd, "tbx", "IAMDataExplorer"));
             addPath(project, fullfile(pwd, "tbx", "IAMDataExplorer", "app"));
             addPath(project, fullfile(pwd, "tbx", "ISMIPExplorer"));
