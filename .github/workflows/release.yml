@@ -1,4 +1,7 @@
-name: Release MATLAB Toolbox
+env:
+  DOCMAKER_GITHUB_TOKEN: ${{ secrets.DOCMAKER_GITHUB_TOKEN }}
+
+name: Release IAM Explorer Toolbox
 
 on:
   push:
