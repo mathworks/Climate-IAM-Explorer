@@ -26,3 +26,9 @@
 *.pdf binary
 *.png binary
 *.xlsx binary
+
+releases/
+tbx/doc/helpsearch-v4_en/
+tbx/doc/resources/
+tbx/doc/*.html
+tbx/doc/*.xml
