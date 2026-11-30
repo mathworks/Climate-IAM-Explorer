@@ -62,6 +62,8 @@ jobs:
             addPath(project, fullfile(pwd, "tbx", "IAMDataExplorer", "app"));
             addPath(project, fullfile(pwd, "tbx", "ISMIPExplorer"));
             addPath(project, fullfile(pwd, "tests"));
+            addPath(project, fullfile(pwd, "examples", "Loan Portfolio Climate Stress Test");
+            addPath(project, fullfile(pwd, "examples", "Pricing Weather Derivatives");
 
       # Runs buildtool, code issues + tests + toolboxPackaging
       - name: Run build
