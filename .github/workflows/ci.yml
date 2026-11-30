@@ -25,7 +25,7 @@ jobs:
         platform: [ ubuntu-latest ]
   
         # List of MATLAB releases over which to run the tests.        
-        matlab-version: [ R2024a, R2026b ]
+        release: [ R2024a, R2026b ]
 
     # The type of runner that the job will run on
     runs-on: ${{ matrix.platform }}
@@ -48,16 +48,17 @@ jobs:
       - name: Setup MATLAB
         uses: matlab-actions/setup-matlab@v3
         with:
-          release: ${{ matrix.matlab-version }}
+          release: ${{ matrix.release }}
 
       - name: Setup project on older releases
         if: matrix.release == 'R2024a'
         uses: matlab-actions/run-command@v3
         with:
           command: |
-            project = matlab.project.createProject(Folder=pwd, Name="rdatareader");
-            addPath(project, fullfile(pwd, "tbx", "rdatareader"));
-            addPath(project, fullfile(pwd, "tbx", "doc"));
+            project = matlab.project.createProject(Folder=pwd, Name="ClimateIAMExplorer");
+            addPath(project, fullfile(pwd, "tbx", "IAMDataExplorer"));
+            addPath(project, fullfile(pwd, "tbx", "IAMDataExplorer", "app"));
+            addPath(project, fullfile(pwd, "tbx", "ISMIPExplorer"));
             addPath(project, fullfile(pwd, "tests"));
 
       # Runs buildtool, code issues + tests + toolboxPackaging
