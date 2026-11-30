@@ -530,7 +530,8 @@ classdef IAMFrame
             [~, group] = ismember(identityComparisonTable(data(:, ...
                 {'Model','Scenario','Version'})),identityComparisonTable(keys),"rows");
             finite = ~ismissing(data.Value);
-            failed = finite & ~isbetween(data.Value,opts.LowerBound,opts.UpperBound);
+            failed = finite & (data.Value < opts.LowerBound | ...
+                data.Value > opts.UpperBound);
             summary = validationSummary(keys,group,finite,~finite,failed);
             report = finishValidationReport(summary,data(failed,:), ...
                 data(~finite,{'Model','Scenario','Version','Variable','Region','Unit','Year'}));
