@@ -36,11 +36,15 @@ MATLAB Vault instead of writing it into a script. `setSecret` prompts for the
 password once; the constructor currently accepts the retrieved value as its
 third input.
 
-```matlab
-% In the script that creates the connection:
-connection = iam.data.IIASAconnection( "ngfs_phase_5" );
-environment = iam.IAMEnvironment(connection);
-```
+```matlab 
+% Run once at the MATLAB prompt. MATLAB prompts for the password. 
+setSecret("IIASAPassword"); 
+
+% In the script that creates the connection: 
+connection = iam.data.IIASAconnection( ... 
+    "ngfs_phase_3", "my-user", getSecret("IIASAPassword")); 
+environment = iam.IAMEnvironment(connection); 
+``` 
 
 Do not commit the password or save it in a project file. See MATLAB's
 `setSecret` and `getSecret` documentation for vault management.
