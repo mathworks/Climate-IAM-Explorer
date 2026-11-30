@@ -82,7 +82,8 @@ jobs:
 
       # Upload test reports
       - name: Upload Artifact
-        if: success() || failure()
+        # Publish one report bundle because deploy-pages expects a single artifact.
+        if: (success() || failure()) && matrix.release == 'R2026b'
         uses: actions/upload-pages-artifact@v5
         with:
           # upload entire directory
