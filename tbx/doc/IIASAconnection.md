@@ -37,12 +37,8 @@ password once; the constructor currently accepts the retrieved value as its
 third input.
 
 ```matlab
-% Run once at the MATLAB prompt. MATLAB prompts for the password.
-setSecret("IIASAPassword");
-
 % In the script that creates the connection:
-connection = iam.data.IIASAconnection( ...
-    "ngfs_phase_3", "my-user", getSecret("IIASAPassword"));
+connection = iam.data.IIASAconnection( "ngfs_phase_5" );
 environment = iam.IAMEnvironment(connection);
 ```
 
