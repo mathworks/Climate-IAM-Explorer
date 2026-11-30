@@ -50,6 +50,7 @@ GCAM = e.getTimeSeries('models','GCAM','scenarios',scenarios,'variables',variabl
 GCAM(1);
 WITCH = e.getTimeSeries('models','WITCH','scenarios',scenarios,'variables',variables,'regions', regions,'strict',true);
 WITCH(1);
+WITCHFrame = iam.IAMFrame(WITCH);
 models = [GCAM;WITCH];
 disp('Downloaded data for 9 sectors and 10 regions and two separate models: GCAM and WITCH') %[output:1be1dc4c]
 %%
@@ -67,18 +68,16 @@ title("Evolution of " + plotVar + " in " + plotScen + " scenario") %[output:927b
 %[text]{"align":"center"} $m\_{(COAL\\;, AFRICA)} = \\frac{Secondary \\; Energy|Electricity|Coal}{Secondary \\; Energy|Electricity}=\\frac{\\text{Electrity From Coal}}{\\text{Total Electrity Production}}$
 sector = "Secondary Energy|Electricity|Coal";
 baseSector = getUpperSector(sector) %[output:9d00a2e3]
-%[text] To perform this calculation we simply need to extract the data corresponding to Africa:
+%[text] IAMFrame calculates this share directly for Africa:
   %[control:button:655e]{"position":[1,2]}
 %[text] ```matlabCodeExample
-%[text] Africa = WITCH([WITCH.Region] == "AFRICA");
-%[text] CoalInAfrica = synchronize(Africa( [Africa.Variable] == sector).Values);
-%[text] ElecInAfrica = synchronize(Africa( [Africa.Variable] == baseSector).Values);
-%[text] msCoalAfrica = CoalInAfrica{:,:}./ElecInAfrica{:,:}*100;
+%[text] coalAfricaShares = WITCHFrame.share(sector,baseSector,"Market Share", ...
+%[text]     Convention="percent").filter(regions="AFRICA").toTimeseries();
+%[text] CoalInAfrica = synchronize(coalAfricaShares.Values);
 %[text] ```
-Africa = WITCH([WITCH.Region] == "AFRICA");
-CoalInAfrica = synchronize(Africa( [Africa.Variable] == sector).Values);
-ElecInAfrica = synchronize(Africa( [Africa.Variable] == baseSector).Values);
-msCoalAfrica = CoalInAfrica{:,:}./ElecInAfrica{:,:}*100;
+coalAfricaShares = WITCHFrame.share(sector,baseSector,"Market Share",Convention="percent").filter(regions="AFRICA").toTimeseries();
+CoalInAfrica = synchronize(coalAfricaShares.Values);
+msCoalAfrica = CoalInAfrica{:,:};
 %[text] This results in the following values for the three selected scenarios:
 figure; %[output:4cc065bc]
 msC = plot(CoalInAfrica.Year, msCoalAfrica, 'LineWidth',2); %[output:4cc065bc]
@@ -116,13 +115,12 @@ lg.Location = "eastoutside"; %[output:5d2570a6]
 %[text] In this second example, we concentrate on the net production of electricity from Wind in Europe. This magnitude appears under the name of **"Secondary Energy|Electricity|Wind"** in the LIMITS database. To determine the shocks coming from this magnitude, we first compute the market share of coal as:
 %[text]{"align":"center"} $m\_{(WIND\\;, EUROPE)}  = \\frac{Secondary \\; Energy|Electricity|Wind}{Secondary \\; Energy|Electricity}$
   %[control:button:5737]{"position":[1,2]}
-Europe = WITCH([WITCH.Region] == "EUROPE");
 sector = "Secondary Energy|Electricity|Wind";
 baseSector = getUpperSector(sector);
 
-WindInEurope = synchronize(Europe( [Europe.Variable] == sector).Values);
-ElecInEurope = synchronize(Europe( [Europe.Variable] == baseSector).Values);
-msWindEurope = WindInEurope{:,:}./ElecInEurope{:,:}*100;
+windEuropeShares = WITCHFrame.share(sector,baseSector,"Market Share",Convention="percent").filter(regions="EUROPE").toTimeseries();
+WindInEurope = synchronize(windEuropeShares.Values);
+msWindEurope = WindInEurope{:,:};
 %[text] As before, we can then plot these results and visualize the market share trends for the given variable:
 figure; %[output:519c7d66]
 msE = plot(WindInEurope.Year, msWindEurope, 'LineWidth',2); %[output:519c7d66]
