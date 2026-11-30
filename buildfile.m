@@ -2,7 +2,7 @@ function plan = buildfile
 import matlab.buildtool.tasks.CodeIssuesTask
 import matlab.buildtool.tasks.TestTask
 
-openProject(pwd)
+openProject(pwd);
 
 % Create a plan from task functions
 plan = buildplan(localfunctions);
