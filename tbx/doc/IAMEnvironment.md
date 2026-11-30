@@ -169,7 +169,8 @@ frame.summary()
 
 Provider metadata stays in `frame.RunInfo`. Use `frame.filter(metadata=...)`
 to select by provider metadata and `frame.setMeta(...)` for local annotations.
-See [Work with annual data](IAMFrame.md) for frame methods and metadata rules.
+See [Work with annual IAM data](IAMFrame.md) for frame methods and metadata
+rules.
 
 ## Read catalogue descriptions
 
