@@ -61,6 +61,13 @@ Run selection methods share these filters:
 
 Omitting a selector leaves that dimension unrestricted. Metadata fields can be
 specified by their normalized MATLAB field name or original IIASA label.
+Available fields depend on the database. Inspect their definitions before
+selecting metadata:
+
+```matlab
+metadataFields = string(fieldnames(environment.Metadata));
+environment.Metadata
+```
 
 ### `filterRuns`
 
@@ -70,8 +77,8 @@ specified by their normalized MATLAB field name or original IIASA label.
 runIDs = environment.filterRuns( ...
     models="GCAM*", scenarios="Current*", strict=false);
 
-metadataFilter = struct("TemperatureTarget", "1.5");
-runIDs = environment.filterRuns(metadata=metadataFilter);
+metadataFilter = struct(Category="Orderly");
+runIDs = environment.filterRuns(metadata=metadataFilter, strict=true);
 ```
 
 ### `index`
@@ -80,7 +87,7 @@ runIDs = environment.filterRuns(metadata=metadataFilter);
 identity columns for matching runs.
 
 ```matlab
-runs = environment.index(models="GCAM5.3_NGFS");
+runs = environment.index(models="GCAM 5.3+ NGFS", strict=true);
 ```
 
 ### `meta`
@@ -92,8 +99,8 @@ ID. The remaining run selectors are the same as for `filterRuns`.
 
 ```matlab
 runMetadata = environment.meta( ...
-    fields=["Category", "Temperature Target"], run_id=true, ...
-    models="GCAM5.3_NGFS");
+    fields="Category", run_id=true, ...
+    models="GCAM 5.3+ NGFS", strict=true);
 ```
 
 ### `runProperties`
@@ -103,7 +110,7 @@ table can include `is_default`, `run_id`, creation and update users/dates, and
 lock users/dates and status, when those fields are supplied by the database.
 
 ```matlab
-properties = environment.runProperties(models="GCAM5.3_NGFS");
+properties = environment.runProperties(models="GCAM 5.3+ NGFS", strict=true);
 ```
 
 ### Other run and catalogue helpers
@@ -142,10 +149,10 @@ a frame.
 
 ```matlab
 series = environment.getTimeSeries( ...
-    models="GCAM5.3_NGFS", ...
+    models="GCAM 5.3+ NGFS", ...
     regions="World", ...
     variables="Primary Energy", ...
-    years=[2020 2030 2050]);
+    years=[2020 2030 2050], strict=true);
 plot(series)
 ```
 
@@ -158,10 +165,10 @@ array) for no projected metadata; use `meta="all"` for all available fields.
 
 ```matlab
 frame = environment.getFrame( ...
-    models="GCAM5.3_NGFS", ...
+    models="GCAM 5.3+ NGFS", ...
     regions="World", ...
     variables="Primary Energy", ...
-    meta=["Category", "Temperature Target"]);
+    meta="Category", strict=true);
 
 frame.RunInfo
 frame.summary()

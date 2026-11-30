@@ -97,13 +97,27 @@ known units. Timetables are synchronized by annual date; missing values remain
 `NaN`, and division by zero produces `NaN`. Multiplication and division label
 the result with a compound unit expression.
 
+For example, compare two sets of values for the same series identity:
+
 ```matlab
-net = emissions - removals;
-ratio = emissions ./ grossProduct;
+annualYears = [2020; 2030];
+data = struct("model", "Model A", "scenario", "Scenario A", ...
+    "variable", "Emissions|CO2", "region", "World", ...
+    "unit", "Mt CO2/yr", "runId", NaN, "version", NaN, ...
+    "years", annualYears, ...
+    "values", timetable(datetime(annualYears, 1, 1), [120; 100], ...
+    DimensionNames=["Year", "VariableUnits"], VariableNames="Values"));
+first = iam.IAMTimeseries(data);
+data.values.Values = [110; 90];
+second = iam.IAMTimeseries(data);
+
+difference = first - second;
+ratio = first ./ second;
 ```
 
-Use `calculate` when the input variable names differ and the result needs a
-chosen variable name and unit.
+Use `calculate` with a chosen output variable name and unit when the input
+variable names differ, such as emissions minus removals or emissions divided
+by GDP. The operators require matching variable names.
 
 ## Membership and method reference
 

@@ -69,8 +69,6 @@ The connection methods used by `iam.IAMEnvironment` include:
 
 - `getRefs()` and `getRunsList()` to load catalogues and available runs.
 - `getRunDetails(runID)` to list variables for a run.
-- `getCurrentData(...)` to retrieve data for the connection's current model
-  and scenario selection.
 - `getBulkData(...)` and `getBulkDataWithProgressMonitor(...)` to retrieve
   selected annual observations.
 - `getMetadataCategories()`, `getMetadataDetails(category)`, and

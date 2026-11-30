@@ -201,8 +201,9 @@ Missing inputs do not create source links for invented observations.
 
 Both check methods return a report struct with `Status`, `CheckedCount`,
 `Scenarios`, `Violations`, and `MissingRequirements`. Overall and per-scenario
-statuses are `"Passed"`, `"Failed"`, or `"NotChecked"`. Empty or incomplete
-evidence is not treated as a pass.
+statuses are `"Passed"`, `"Failed"`, or `"NotChecked"`. `requireData` checks
+required coordinate coverage; `validate` checks the selected observations
+already present in the frame.
 
 ### `requireData`
 
@@ -228,8 +229,12 @@ records `Excluded=1` for failed scenarios, `0` for passed scenarios, and
 `UpperBound` limits. Bounds default to negative and positive infinity.
 `Filter` selects scenario scope and observations to check; use `variables`,
 `regions`, `units`, and `years` in that struct to select the checked data.
-Scenarios with missing or absent evidence are reported as `NotChecked` unless
-an observed value already violates a bound.
+Scenarios with no selected observations or with selected `NaN` values are
+reported as `NotChecked` unless an observed value already violates a bound.
+Absent coordinate combinations are not detected by this bounds check. For
+example, selecting `years=[2020 2030]` can return `Passed` when only a valid
+2020 observation exists. Use `requireData(years=[2020 2030], ...)` to check
+that both years are available.
 
 ```matlab
 [report, checked] = frame.validate( ...
@@ -246,9 +251,11 @@ behavior as `requireData`. Existing exclusions remain set until cleared with
 ### `categorize`
 
 `categorize(name, value, ...)` adds a local text annotation for scenarios that
-pass a complete bounds check. Failed and unchecked scenarios in the selected
-scope have that annotation cleared; scenarios outside the scope are unchanged.
+pass `validate` on their selected observations. Failed and unchecked scenarios
+in the selected scope have that annotation cleared; scenarios outside the scope
+are unchanged.
 The annotation name must not duplicate a provider metadata field.
+Use `requireData` to check required coordinate coverage before categorizing.
 
 ```matlab
 [categorized, report] = frame.categorize( ...
@@ -260,9 +267,11 @@ The annotation name must not duplicate a provider metadata field.
 
 `timeseries()` returns a wide table with one row per series identity and
 `Y<year>` columns for annual values. Missing year/series combinations are
-`NaN`. `toTimeseries()` returns [`iam.IAMTimeseries`](IAMTimeseries.md)
-objects for plotting and series workflows. Both conversions retain attached
-metadata and provenance.
+`NaN`. This table contains only series identities and annual values; attached
+metadata and provenance remain accessible on the original frame.
+`toTimeseries()` returns [`iam.IAMTimeseries`](IAMTimeseries.md) objects for
+plotting and series workflows, retaining provider records, local annotations,
+and provenance in their `RunInfo`, `Metadata`, and `Provenance` properties.
 
 ```matlab
 wide = frame.timeseries();
@@ -289,7 +298,7 @@ For an empty frame, `timeseries()` returns an empty summary table and
 | `compareBaseline(target, baseline, variable, output, Operation=...)` | Compare scenarios by annual identity. |
 | `requireData(...)` | Check required coordinate coverage. |
 | `validate(...)` | Check selected values against bounds. |
-| `categorize(name, value, ...)` | Annotate scenarios passing a complete bounds check. |
+| `categorize(name, value, ...)` | Annotate scenarios whose selected observations pass validation. |
 | `summary()` | List series identities and row counts. |
 | `head(n)`, `tail(n)` | Inspect the first or last observation rows. |
 | `timeseries()` | Return a wide table with year columns. |
