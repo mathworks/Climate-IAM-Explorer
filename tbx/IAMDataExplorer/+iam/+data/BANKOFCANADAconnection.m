@@ -94,7 +94,7 @@ classdef BANKOFCANADAconnection < iam.data.Connection
             addParameter(p, 'runs', [], @isnumeric)
             addParameter(p, 'variables', '', func)
             addParameter(p, 'regions', '', func)
-            addParameter(p, 'years', '', func)
+            addParameter(p, 'years', '', @(x) isempty(x) || func(x))
             addParameter(p, 'units', '', func)
             addParameter(p, 'timeslices', '', func)
             
@@ -135,7 +135,7 @@ classdef BANKOFCANADAconnection < iam.data.Connection
                 data(num).variable = tlist.variable(num);
                 data(num).region   = tlist.region(num);
                 data(num).runId    = tlist.run_id(num);
-                data(num).version  = [];
+                data(num).version  = NaN;
                 data(num).unit     = tlist.unit(num);
                 data(num).years    = rawdata.CL_YEAR;
                 data(num).values   = timetable( datetime([rawdata.CL_YEAR], 1,1), rawdata.CL_VALUE, DimensionNames = {'Year', 'Variables'});

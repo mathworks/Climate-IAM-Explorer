@@ -1,12 +1,11 @@
 # Climate Integrated Assessment Models Explorer
 
+[![Open in MATLAB Online](https://www.mathworks.com/images/responsive/global/open-in-matlab-online.svg)](https://matlab.mathworks.com/open/github/v1?repo=mathworks/Climate-IAM-Explorer&project=matlab.toml)
 [![View Database Explorer for IIASA on File Exchange](https://www.mathworks.com/matlabcentral/images/matlab-file-exchange.svg)](https://www.mathworks.com/matlabcentral/fileexchange/82550-climate-iam-explorer)
+[![MATLAB](https://github.com/mathworks/Database-Explorer-for-IIASA/workflows/MATLAB/badge.svg)](https://mathworks.github.io/Climate-IAM-Explorer/results.html)
+[![coverage](https://img.shields.io/badge/dynamic/xml?url=https://mathworks.github.io/Climate-IAM-Explorer/coverage.xml&query=round%28//coverage/@line-rate%2A100%29&suffix=%25&label=coverage)](https://mathworks.github.io/Climate-IAM-Explorer/coverage.html)
 
-| **CI Platform** | **Badges** | **Results** | **Coverage** |
-|:----------------|:-----------|:------------|:-------------|
-| GitHub Actions | [![MATLAB](https://github.com/mathworks/Database-Explorer-for-IIASA/workflows/MATLAB/badge.svg)](https://github.com/mathworks/Database-Explorer-for-IIASA/actions?query=workflow%3AMATLAB) | [TestResults](https://mathworks.github.io/Climate-IAM-Explorer/test-results/report.html) | [CodeCoverage](https://mathworks.github.io/Climate-IAM-Explorer/code-coverage/report.html) |
-
-This repository contains a set of tools to allow users explore integrated assesmemnt models and [**some examples**](https://github.com/mathworks/Climate-IAM-Explorer/tree/master/examples) showcasing how one can use this information in conjuntion to financial applications. The models accessible by the tool include the [different datasets](https://iiasa.ac.at/models-tools-data/search?f%5B0%5D=model_format%3A320) hosted by the IIASA Energy program (ENE), but it is extensible to your own custom models. These databases contain a series models that predict the evolution magnitudes including CO2, Energy Prices, and Population among others. Each prediction is based in different climate scenarios established by the model. To understand more about how the different scenarios are built, we recommend visiting the technical documentation for each database. In particular, the links below point the user to the technical documentation for the IAMC1.5 and NGFS datasets.
+This repository contains a set of tools to allow users explore integrated assessment models and [**some examples**](https://github.com/mathworks/Climate-IAM-Explorer/tree/master/examples) showcasing how one can use this information in conjunction to financial applications. The models accessible by the tool include the [different datasets](https://iiasa.ac.at/models-tools-data/search?f%5B0%5D=model_format%3A320) hosted by the IIASA Energy program (ENE), but it is extensible to your own custom models. These databases contain a series models that predict the evolution magnitudes including CO2, Energy Prices, and Population among others. Each prediction is based in different climate scenarios established by the model. To understand more about how the different scenarios are built, we recommend visiting the technical documentation for each database. In particular, the links below point the user to the technical documentation for the IAMC1.5 and NGFS datasets.
 </br>
 [Huppmann et al., Nature Climate Change (2018)](https://www.nature.com/articles/s41558-018-0317-4)
 </br>
@@ -112,7 +111,7 @@ This same process can be done with regions
 
 and with model/scenarios to find out exact runs:
 
-    runs = e.filterRuns('model','GCAM','scenario','immediate','strict',false);
+    runs = e.filterRuns('models', "GCAM", 'scenarios', "immediate", 'strict', false);
     e.RunList(ismember(e.RunList.run_id,runs),1:8)
 
 ## Working with the IAM Timeseries
