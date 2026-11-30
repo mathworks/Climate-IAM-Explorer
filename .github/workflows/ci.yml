@@ -78,7 +78,7 @@ jobs:
       # Previous here is buildtool, since upload is canceled on failure
       - name: Setup Pages
         if: success() || failure()
-        uses: actions/configure-pages@v5
+        uses: actions/configure-pages@v6
 
       # Upload test reports
       - name: Upload Artifact
