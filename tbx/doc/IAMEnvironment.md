@@ -3,7 +3,8 @@
 `iam.IAMEnvironment` is the MATLAB interface for browsing an active IAM
 database. It loads the database catalogues and run list when constructed, then
 lets you discover runs and retrieve annual observations as either
-`iam.IAMTimeseries` objects or an [`iam.IAMFrame`](IAMFrame.md).
+[`iam.IAMTimeseries`](IAMTimeseries.md) objects or an
+[`iam.IAMFrame`](IAMFrame.md).
 
 ## Create an environment
 
@@ -135,8 +136,9 @@ or regions returns an empty result without making a bulk data request.
 
 ### `getTimeSeries`
 
-`getTimeSeries(...)` retrieves observations as `iam.IAMTimeseries`, which can
-be plotted or converted to a frame.
+`getTimeSeries(...)` retrieves observations as
+[`iam.IAMTimeseries`](IAMTimeseries.md), which can be plotted or converted to
+a frame.
 
 ```matlab
 series = environment.getTimeSeries( ...

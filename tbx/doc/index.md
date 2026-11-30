@@ -21,7 +21,7 @@ The `IAMdoc` function opens this documentation from MATLAB.
 | Connect to IAM scenario data | [`iam.data.IIASAconnection`](IIASAconnection.md) | Select an IIASA database and access its catalogues, runs, metadata, and data. |
 | Explore runs and retrieve data | [`iam.IAMEnvironment`](IAMEnvironment.md) | Filter models, scenarios, variables, and regions; inspect run metadata; retrieve time series or frames. |
 | Select and analyze annual observations | [`iam.IAMFrame`](IAMFrame.md) | Filter, merge, convert, calculate, validate, and summarize annual data. |
-| Plot and exchange individual series | `iam.IAMTimeseries` | Convert frames to plot-ready series and use series plotting or arithmetic operations. |
+| Plot and exchange individual series | [`iam.IAMTimeseries`](IAMTimeseries.md) | Plot, combine, convert, and summarize annual series. |
 
 ## Typical workflow
 
@@ -30,7 +30,7 @@ connection = iam.data.IIASAconnection("ngfs_phase_3");
 environment = iam.IAMEnvironment(connection);
 
 frame = environment.getFrame( ...
-    models="GCAM5.3_NGFS", ...
+    models="GCAM 5.3+ NGFS", ...
     regions="World", ...
     variables="Primary Energy");
 

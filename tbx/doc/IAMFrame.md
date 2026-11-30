@@ -260,8 +260,9 @@ The annotation name must not duplicate a provider metadata field.
 
 `timeseries()` returns a wide table with one row per series identity and
 `Y<year>` columns for annual values. Missing year/series combinations are
-`NaN`. `toTimeseries()` returns `iam.IAMTimeseries` objects for plotting and
-series workflows. Both conversions retain attached metadata and provenance.
+`NaN`. `toTimeseries()` returns [`iam.IAMTimeseries`](IAMTimeseries.md)
+objects for plotting and series workflows. Both conversions retain attached
+metadata and provenance.
 
 ```matlab
 wide = frame.timeseries();
