@@ -205,7 +205,12 @@ classdef IAMDocumentation < handle
 
             if height(toSearch) == 1
                 doc = obj.Environment.getTimeseriesDocumentation(toSearch{1,"ID"});
-                allInfo = doc.description;
+                if isempty(doc)
+                    allInfo = sprintf("<br> Unit: %s </br> ", toSearch{1,"Unit"});
+                else
+                    allInfo = doc.description;
+                end
+
             else
                 allInfo = "<h1>" + obj.TimeseriesInfoDropDown.Value + "</h1> <p>Multiple units might be available</p>";            
 
