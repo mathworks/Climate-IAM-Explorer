@@ -55,12 +55,13 @@ jobs:
         uses: matlab-actions/run-command@v3
         with:
           command: |
-            project = matlab.project.createProject(Folder=pwd, Name="ClimateIAMExplorer");
+            project = matlab.project.createProject(Folder=pwd, Name="ClimateIAMExplorer");            
+            addFolderIncludingChildFiles(project, 'tbx')
+            addFolderIncludingChildFiles(project, 'tests')
             addPath(project, fullfile(pwd, "tbx", "IAMDataExplorer"));
             addPath(project, fullfile(pwd, "tbx", "IAMDataExplorer", "app"));
             addPath(project, fullfile(pwd, "tbx", "ISMIPExplorer"));
             addPath(project, fullfile(pwd, "tests"));
-            openProject('ClimateIAMExplorer.prj');
 
       # Runs buildtool, code issues + tests + toolboxPackaging
       - name: Run build
