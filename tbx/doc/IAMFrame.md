@@ -1,65 +1,129 @@
-# IAMFrame annual data contract
+# Work with annual IAM data
 
-`iam.IAMFrame` stores annual IAM observations in a MATLAB table. Construct it
-from `iam.IAMTimeseries` objects or a long table:
+`iam.IAMFrame` stores annual IAM observations in a long-format MATLAB table.
+Use it to select, combine, transform, check, and summarize data retrieved from
+an [`iam.IAMEnvironment`](IAMEnvironment.md) or supplied in a local table.
+
+## Create a frame
+
+The constructor accepts an `iam.IAMTimeseries` array or a table with one row
+per observation. Table input must include `Model`, `Scenario`, `Variable`,
+`Region`, `Unit`, `Year`, and `Value`. `RunId` and `Version` are optional; when
+omitted, they are set to `NaN`.
 
 ```matlab
 data = table("Model A", "Scenario A", "Emissions|CO2", "World", ...
     "Mt CO2/yr", 2020, 120, ...
-    'VariableNames', {'Model', 'Scenario', 'Variable', 'Region', ...
-    'Unit', 'Year', 'Value'});
+    VariableNames=["Model", "Scenario", "Variable", "Region", ...
+    "Unit", "Year", "Value"]);
 frame = iam.IAMFrame(data);
 ```
 
-## Local scenario metadata
-
-Provider metadata remains in `RunInfo`. `filter(metadata=...)` reads scalar
-numeric, boolean, or text fields from those records, including nested
-`metadata` payloads. No local copy or extra download is required. Conflicting
-provider values for one scenario must be resolved explicitly rather than
-selecting whichever record comes first.
-
-`meta()` returns local annotations keyed by `Model`, `Scenario`, and `Version`.
-Use `setMeta` with a keyed table to add or change annotations. The keys must
-exist in the frame; omitted `Version` means the unversioned identity (`NaN`).
-Supply the version explicitly for versioned scenarios.
+You can also attach source metadata, local annotations, and derivation links:
 
 ```matlab
-annotations = table("Model A", "Scenario A", "Reviewed", false, ...
-    VariableNames=["Model","Scenario","Policy category","Excluded"]);
-frame = frame.setMeta(annotations);
-selected = frame.filter(metadata=struct(Policy_category="Reviewed"),strict=true);
+frame = iam.IAMFrame(data, RunInfo=runInfo, Metadata=annotations, ...
+    Provenance=provenance);
 ```
 
-Table labels are preserved, including spaces. Filters can use an unambiguous
-valid-name alias such as `Policy_category`. There is no separate name registry.
-Data/provenance column names are reserved. Annotations support scalar numeric,
-logical, and text columns; unsupported arrays or objects are rejected.
+`RunInfo` holds provider records, usually keyed by run ID. `Metadata` is a
+local annotation table keyed by model, scenario, and version. `Provenance`
+links derived observations to their source observations.
 
-Only supplied rows and columns change. Missing values clear a previous local
-annotation; other scenarios remain unchanged. A nonmissing local annotation
-overrides the provider field for that scenario. Clearing it restores the
-provider value when one exists. Original `RunInfo` remains unchanged.
+Years must be finite integer years. Values must be real numbers; `NaN` means
+the value is unavailable, while infinity is not allowed. An empty unit string
+means the unit is unknown. Model, scenario, variable, and region names must be
+nonempty. Extra observation-table columns and duplicate observations are
+rejected. An observation is identified by model, scenario, version, variable,
+region, unit, and year; `RunId` records its source and is not part of that
+identity.
 
-Logical annotations use `0`, `1`, and `NaN`; missing never becomes false.
-`Excluded` is an analyst-owned flag and does not fall back to provider values.
-Numeric selectors match exact values, including `NaN` for unknown flags. Text
-selectors follow `strict`/wildcard behavior; a missing string selects unknown
-text and `""` selects blank text. Appending and filtering retain annotations
-with their scenario/version, and conflicting appended values raise an error.
+## Properties and basic inspection
 
-General derivation callbacks and a `setMetaFromData` API are deferred. Compute
-an indicator with native MATLAB table functions, then attach the resulting
-keyed table with `setMeta` when a workflow needs it. MAT save/load already
-provides persistence; these methods add selection and annotation behavior.
+| Property | Contents |
+|---|---|
+| `Models`, `Scenarios`, `Variables`, `Regions`, `Units` | Unique values present in the frame. |
+| `RunIds`, `Years` | Unique source run IDs and annual years. `NaN` run IDs mean no source run is attached. |
+| `RunInfo` | Provider metadata and source run records. |
+| `Provenance` | Links from derived observations to original observations. |
 
-## Unit conversion and named calculations
+| Method | Result |
+|---|---|
+| `toTable()` | Long-format observation table. |
+| `summary()` | One row per model/scenario/variable/region/unit/run/version series, with a `NumYears` count. |
+| `head(n)` | First `n` observation rows; default `n=8`. |
+| `tail(n)` | Last `n` observation rows; default `n=8`. |
 
-`convertUnit(sourceUnit,targetUnit)` converts every observation carrying the
-exact source label. It supports the following common mappings; reverse
-conversions use the reciprocal factor.
+```matlab
+frame.summary()
+firstRows = frame.head();
+observations = frame.toTable();
+```
 
-| Source unit | Target unit | Factor |
+## Select and combine observations
+
+### `filter`
+
+`filter(...)` returns a new frame with observations matching the supplied
+selectors. Omitted selectors match all values. Text matching is
+case-insensitive substring matching by default; use `strict=true` for exact
+matching. `*` and `?` wildcards work in both modes.
+
+Supported selectors are `models`, `scenarios`, `variables`, `regions`,
+`units`, numeric `runs`, annual `years`, and a `metadata` struct. Metadata
+selectors can match local annotations and provider metadata in `RunInfo`.
+
+```matlab
+selected = frame.filter( ...
+    variables="Emissions|CO2", regions="World", years=[2020 2030], ...
+    strict=true);
+selectedRuns = frame.filter(metadata=struct(Category="C1"));
+```
+
+### `append`
+
+`append(other)` combines two frames. Distinct observations are retained;
+repeated identities raise an error by default. Identical repeats can be
+collapsed with `RepeatPolicy="deduplicate"`. Conflicting values always raise
+an error. Source metadata, local annotations, and provenance are merged when
+their identities are compatible.
+
+```matlab
+combined = frame.append(other, RepeatPolicy="deduplicate");
+```
+
+## Local scenario annotations
+
+`meta()` returns the frame's local annotation table, keyed by `Model`,
+`Scenario`, and `Version`. Provider metadata remains in `RunInfo`.
+
+`setMeta(table)` returns a new frame with supplied annotation values added or
+updated. The supplied keys must identify scenarios present in the frame. Use
+the same `Version` for a versioned scenario; an omitted version in the table
+represents `NaN` (an unversioned scenario). Missing values clear an existing
+local value. Other scenarios and annotation columns are preserved.
+
+Annotations support scalar numeric, logical, and text columns. They can be
+used with `filter(metadata=...)`; text matching follows the frame's `strict`
+and wildcard rules. Annotations stay attached to their scenario/version when
+frames are filtered, appended, or converted to time series.
+
+```matlab
+annotations = table("Model A", "Scenario A", NaN, "Reviewed", ...
+    VariableNames=["Model", "Scenario", "Version", "Review status"]);
+tagged = frame.setMeta(annotations);
+reviewed = tagged.filter(metadata=struct(Review_status="Reviewed"), strict=true);
+```
+
+## Transform values
+
+### `convertUnit`
+
+`convertUnit(sourceUnit, targetUnit)` changes the value and unit label of all
+observations whose unit exactly matches `sourceUnit`. Common conversions are
+provided for these pairs; reverse conversions use the reciprocal factor.
+
+| Source | Target | Factor |
 |---|---|---:|
 | `Mt CO2/yr` | `kt CO2/yr` | 1,000 |
 | `Gt CO2/yr` | `Mt CO2/yr` | 1,000 |
@@ -74,239 +138,161 @@ conversions use the reciprocal factor.
 | `t CO2/yr` | `kt CO2/yr` | 0.001 |
 | `kt CO2/yr` | `Mt CO2/yr` | 0.001 |
 
-Other labels require an explicit positive `Factor`; the method does not parse
-arbitrary unit expressions or infer dimensional compatibility. The source
-frame is unchanged. Accepted numeric factors are converted to double before
-multiplication, so integer factors do not round or saturate observations and
-single-precision factors do not reduce the observation arithmetic precision.
+For other labels, supply a positive conversion `Factor`. The method does not
+parse unit expressions or infer whether two labels are dimensionally
+compatible. The input frame is unchanged.
 
 ```matlab
-converted = frame.convertUnit("EJ/yr", "PJ/yr");
-custom = frame.convertUnit("index", "scaled index", Factor=100);
+energy = frame.convertUnit("EJ/yr", "PJ/yr");
+scaled = frame.convertUnit("index", "scaled index", Factor=100);
 ```
 
-`calculate` selects two named variables from one frame and aligns by Model,
-Scenario, Version, Region, and Year. It emits a frame containing the named
-derived variable. Addition and subtraction require both variables and the
-output to have the same known unit label; convert units first when needed.
-Multiplication and division require known operand units and an explicit output
-unit label. The method does not guess a compound unit. Missing rows and NaN
-values produce NaN derived values and appear in `report.MissingOperands`;
-division by zero produces NaN and appears in `report.ZeroDenominators`.
-The returned frame contains only the derived observations; append it explicitly
-when a combined source-and-result frame is needed. Rows are never paired by
-position, and a duplicate operand identity is an error.
+### `calculate`
+
+`calculate(leftVariable, operation, rightVariable, outputVariable, Unit=...)`
+aligns the two named variables by model, scenario, version, region, and year.
+`operation` is `"add"`, `"subtract"`, `"multiply"`, or `"divide"`. The output
+contains only the derived observations; the input frame is unchanged.
+
+Addition and subtraction require both inputs and the output to use the same
+known unit. Multiplication and division require known input units and an
+explicit output unit label; the method does not infer compound units. Missing
+operands and division by zero yield `NaN` and are listed in the returned
+report. The report includes `MissingOperands` and `ZeroDenominators` tables.
 
 ```matlab
-[difference, report] = frame.calculate("Emissions|CO2", "subtract", ...
-    "Emissions|CO2 baseline", "Emissions difference", Unit="Mt CO2/yr");
-[intensity, report] = frame.calculate("Emissions|CO2", "divide", ...
-    "GDP", "Emissions intensity", Unit="Mt CO2 per billion USD");
+[difference, report] = frame.calculate( ...
+    "Emissions|CO2", "subtract", "Emissions|CO2 baseline", ...
+    "Emissions difference", Unit="Mt CO2/yr");
 ```
 
-`share` is the named division convenience for operands with identical units.
-Its default `Convention="fraction"` returns a unitless ratio on the natural
-scale; use `Convention="percent"` for that ratio multiplied by 100 and unit
-`%`. `compareBaseline(target,baseline,variable,output)` returns target minus
-baseline for matching Model, Version, Region, and Year keys. Use
-`Operation="percentChange"` for 100 times `(target-baseline)/baseline`; zero
-baselines are reported and yield NaN. Unit mismatches must be converted before
-comparison.
+### `share`
 
-Derived frames retain local annotations and all contributing provider records.
-`Provenance` links each result observation to its original source observations:
-the ordinary observation keys identify the result; `SourceModel`,
-`SourceScenario`, `SourceVariable`, `SourceRegion`, `SourceUnit`, `SourceVersion`,
-`SourceYear`, and `SourceRunId` identify the original input. `Operand` records
-left/right or target/baseline participation. Missing operands do not create
-invented input links. Chained calculations retain original input dependencies.
-
-`RunInfo` keeps original source identities, including baseline scenario names.
-Minimal records are synthesized when inputs carry run IDs without attached
-metadata. Filtering subsets links and source records by actual contribution;
-unit conversion changes result units while retaining original source units.
-Baseline comparisons use `RunId=NaN` for result observations, rather than
-claiming that a baseline run belongs to the target. Other operations may retain
-a shared source ID as a reference, with explicit links identifying derivation.
-
-`iam.IAMTimeseries` wrappers and arithmetic operators reuse the annual input
-contract before calculating. Non-numeric/matrix columns, inconsistent years or
-dates, invalid identities/provenance, and unknown units are rejected. Arrays
-align by series identity and annual dates. Frames and timeseries retain
-`RunInfo`, local `Metadata`, and `Provenance` during round-trips; source values
-and metadata remain unchanged.
-
-Series arithmetic validates operand types, nonemptiness, and equal element
-counts in an `arguments` block. C02 validation runs once per operand array;
-the validated frames are reused for provenance. `synchronize` supplies the
-common time vector and missing observations, and ordinary arithmetic propagates
-NaN values. Division explicitly converts zero-denominator results to NaN;
-genuine overflow still raises an error. Identity and unit checks remain
-separate because time synchronization cannot validate those relationships.
-
-## Completeness and bounds checks
-
-`requireData` checks every combination of the literal coordinates you supply.
-Other coordinates are unrestricted. A row whose `Value` is `NaN` does not
-satisfy a requirement. Requirements do not accept wildcard names.
+`share(numeratorVariable, denominatorVariable, outputVariable)` divides two
+variables with the same unit. The default `Convention="fraction"` returns a
+ratio with unit label `fraction`. Use `Convention="percent"` for values on a
+0–100 scale with unit `%`. Missing inputs and zero denominators are reported
+as for `calculate`.
 
 ```matlab
-coverage = frame.requireData(variables="Emissions|CO2", ...
-    regions="World", years=2020);
-coverage.Scenarios
+[share, report] = frame.share("Renewables", "Primary Energy", ...
+    "Renewables share", Convention="percent");
+```
+
+### `compareBaseline`
+
+`compareBaseline(targetScenario, baselineScenario, variable, outputVariable)`
+compares scenario observations aligned by model, version, region, and year.
+By default it returns target minus baseline, in the source unit. Set
+`Operation="percentChange"` to return 100 times the difference divided by
+the baseline, with unit `%`. A zero baseline yields `NaN` and is reported.
+Inputs must have matching units.
+
+```matlab
+[change, report] = frame.compareBaseline( ...
+    "Policy", "Reference", "Emissions|CO2", "Change from reference", ...
+    Operation="percentChange");
+```
+
+Derived results carry provenance links to contributing source observations.
+Missing inputs do not create source links for invented observations.
+
+## Check coverage and values
+
+Both check methods return a report struct with `Status`, `CheckedCount`,
+`Scenarios`, `Violations`, and `MissingRequirements`. Overall and per-scenario
+statuses are `"Passed"`, `"Failed"`, or `"NotChecked"`. Empty or incomplete
+evidence is not treated as a pass.
+
+### `requireData`
+
+`requireData(...)` checks that every requested combination of variables,
+regions, units, and years has a non-`NaN` observation for every scenario in
+scope. Specify at least one required coordinate. These are literal values;
+wildcard names are not accepted. Use `Filter` to restrict the scenario scope.
+
+```matlab
+[coverage, checked] = frame.requireData( ...
+    variables="Emissions|CO2", regions="World", years=[2020 2030], ...
+    Filter=struct(models="GCAM*"), ExcludeOnFail=true);
 coverage.MissingRequirements
 ```
 
-`validate` checks inclusive numeric bounds on selected observations. Put frame
-selectors in `Filter`. Model/scenario/run/metadata selectors choose the scenario
-scope; variable/region/unit/year selectors choose the evidence within that
-scope. An absent variable does not remove the scenario from the report.
+The optional second output is a new frame. When `ExcludeOnFail=true`, it
+records `Excluded=1` for failed scenarios, `0` for passed scenarios, and
+`NaN` for unchecked scenarios. It does not delete observations.
+
+### `validate`
+
+`validate(...)` checks selected values against inclusive `LowerBound` and
+`UpperBound` limits. Bounds default to negative and positive infinity.
+`Filter` selects scenario scope and observations to check; use `variables`,
+`regions`, `units`, and `years` in that struct to select the checked data.
+Scenarios with missing or absent evidence are reported as `NotChecked` unless
+an observed value already violates a bound.
 
 ```matlab
-bounds = frame.validate(LowerBound=0, UpperBound=150, ...
-    Filter=struct(variables="Emissions|CO2", units="Mt CO2/yr", strict=true));
-bounds.Scenarios
-bounds.Violations
+[report, checked] = frame.validate( ...
+    LowerBound=0, UpperBound=150, ...
+    Filter=struct(variables="Emissions|CO2", units="Mt CO2/yr", strict=true), ...
+    ExcludeOnFail=true);
+report.Violations
 ```
 
-Both methods return the same report fields:
+`ExcludeOnFail=true` returns a new frame with the same `Excluded` annotation
+behavior as `requireData`. Existing exclusions remain set until cleared with
+`setMeta`.
 
-| Field | Meaning |
+### `categorize`
+
+`categorize(name, value, ...)` adds a local text annotation for scenarios that
+pass a complete bounds check. Failed and unchecked scenarios in the selected
+scope have that annotation cleared; scenarios outside the scope are unchanged.
+The annotation name must not duplicate a provider metadata field.
+
+```matlab
+[categorized, report] = frame.categorize( ...
+    "Review category", "Accepted", UpperBound=150, ...
+    Filter=struct(variables="Emissions|CO2", units="Mt CO2/yr", strict=true));
+```
+
+## Convert between table shapes
+
+`timeseries()` returns a wide table with one row per series identity and
+`Y<year>` columns for annual values. Missing year/series combinations are
+`NaN`. `toTimeseries()` returns `iam.IAMTimeseries` objects for plotting and
+series workflows. Both conversions retain attached metadata and provenance.
+
+```matlab
+wide = frame.timeseries();
+series = frame.toTimeseries();
+plot(series)
+```
+
+For an empty frame, `timeseries()` returns an empty summary table and
+`toTimeseries()` returns `iam.IAMTimeseries.empty()`.
+
+## Public method reference
+
+| Method | Purpose |
 |---|---|
-| `Status` | Overall `Passed`, `Failed`, or `NotChecked`; a failure takes precedence. |
-| `CheckedCount` | Number of nonmissing observations checked. |
-| `Scenarios` | Model/scenario/version keys, per-scenario status, and checked/missing/violation counts. |
-| `Violations` | Observations outside the bounds, retaining the long-table schema. |
-| `MissingRequirements` | Absent or missing-valued required coordinates; unspecified coordinates remain missing. For bounds checks, explicit missing-valued observations. |
+| `iam.IAMFrame(data, ...)` | Construct from annual table data or `iam.IAMTimeseries`; optionally attach `RunInfo`, `Metadata`, and `Provenance`. |
+| `toTable()` | Return long-format observations. |
+| `meta()` | Return keyed local scenario annotations. |
+| `setMeta(metadata)` | Add, update, or clear local annotations. |
+| `filter(...)` | Select rows by identity, year, run, or metadata. |
+| `append(other, RepeatPolicy=...)` | Merge frames and their attached metadata. |
+| `convertUnit(sourceUnit, targetUnit, Factor=...)` | Convert values with a known or explicit factor. |
+| `calculate(left, operation, right, output, Unit=...)` | Calculate two aligned variables. |
+| `share(numerator, denominator, output, Convention=...)` | Calculate a fraction or percentage. |
+| `compareBaseline(target, baseline, variable, output, Operation=...)` | Compare scenarios by annual identity. |
+| `requireData(...)` | Check required coordinate coverage. |
+| `validate(...)` | Check selected values against bounds. |
+| `categorize(name, value, ...)` | Annotate scenarios passing a complete bounds check. |
+| `summary()` | List series identities and row counts. |
+| `head(n)`, `tail(n)` | Inspect the first or last observation rows. |
+| `timeseries()` | Return a wide table with year columns. |
+| `toTimeseries()` | Convert to plotting-compatible series objects. |
 
-Completeness fails when a required combination is missing. Bounds produce
-`NotChecked` when evidence is absent or partly missing, unless an observed
-value already violates the bounds. Zero is a valid observation. Empty frames
-and empty scenario selections are `NotChecked`, never a vacuous pass. Empty
-report tables retain their schemas.
-
-Bounds do not implicitly require every unobserved year or coordinate. Use
-`requireData` for coverage, and inspect both reports when both completeness
-and acceptable values are needed.
-
-## Categorization and exclusions
-
-`categorize` reuses the bounds check and writes a text annotation only for
-scenarios that pass with complete checked evidence. Failed or unchecked labels
-are cleared within the selected scope; other scenarios remain unchanged. Choose
-a local category name that does not shadow provider metadata.
-
-```matlab
-[reviewed, report] = frame.categorize("Review category", "Accepted", ...
-    UpperBound=150, ...
-    Filter=struct(variables="Emissions|CO2", units="Mt CO2/yr", strict=true));
-reviewed.meta()
-```
-
-Exclusion recording is opt-in and returns a new frame without deleting data:
-
-```matlab
-[report, checked] = frame.validate(UpperBound=150, ExcludeOnFail=true, ...
-    Filter=struct(variables="Emissions|CO2", units="Mt CO2/yr", strict=true));
-checked.meta()
-```
-
-New flags are `1` for failed scenarios, `0` for passed ones, and `NaN` for
-unchecked ones. An earlier exclusion remains set when subsequent checks run;
-clear it explicitly with `setMeta` when appropriate. The reports still describe
-each individual check, and the original frame and provider metadata are unchanged.
-No classification changes global chart styles. GUI integration remains separate
-from these programmatic operations.
-
-## Columns and identity
-
-`Model`, `Scenario`, `Variable`, `Region`, `Unit`, `Year`, and `Value` are
-required. `RunId` and `Version` are optional numeric columns; when omitted,
-their values are `NaN`. Additional columns are rejected. This keeps dimensions
-and annotations from disappearing during construction; convert unsupported
-dimensions explicitly before making a frame.
-
-An observation is identified by model, scenario, version, variable, region,
-unit, and year. Version distinguishes scenario variants. `RunId` and attached
-`RunInfo` describe source provenance and are not part of observation identity;
-duplicate observations are rejected even if their source run IDs differ. Run
-IDs are not globally unique across providers. Local or derived data can use
-`NaN` when no unchanged source run can be claimed.
-
-## Merging frames
-
-`append` combines frames using that observation identity. Distinct observations
-are retained. A repeated identity with a different value raises
-`iam:IAMFrame:ConflictingObservation` and reports its model, scenario, version,
-variable, region, unit, and year. Identical repeats raise
-`iam:IAMFrame:DuplicateObservation` by default. Pass
-`RepeatPolicy="deduplicate"` to collapse identical values explicitly.
-
-When identical observations came from different nonmissing `RunId` values,
-the merged observation gets `RunId=NaN`; source-specific records remain in
-`RunInfo`. If no source records were supplied, the merge creates minimal
-records containing model, scenario, version, and run ID before removing those
-IDs from the observation. Filtering retains these source records.
-
-Compatible `RunInfo` tables are joined by their available
-`run_id`, `model`, `scenario`, and `version` columns. Their schemas are
-unioned, and missing metadata stays missing. Conflicting values for the same
-source record raise `iam:IAMFrame:IncompatibleRunInfo`. Numeric and logical
-metadata use doubles in merged tables so missing logical values can be `NaN`;
-text metadata uses strings. Filtering keeps source metadata aligned by run and
-scenario identity, including provider-local run-ID collisions. If the available
-RunInfo identifiers cannot map a colliding run ID to one analytical trajectory,
-the frame rejects it with `iam:IAMFrame:AmbiguousRunInfo`.
-
-Reserved identity column names are normalized to lowercase when merging.
-Partial identities can match a shared nonmissing run ID only when known
-identifiers agree and the source mapping is unambiguous. Duplicate aliases,
-such as `run_id` and `Run_ID` in one table, are rejected.
-
-Struct-valued metadata is stored in scalar cells so records with different
-field sets can coexist. Nested fields are merged recursively; incompatible
-values report the field path. Empty cells and missing values can be filled
-from a compatible record. Array-valued table columns are rejected rather than
-reshaped into additional metadata rows; array payloads can be retained inside
-a structured record or scalar cell.
-
-Missing datetime metadata retains the column's timezone. An unspecified
-timezone on an all-`NaT` column can adopt the known timezone without inventing
-timestamps. Compatible zoned
-columns are expressed in the left column's timezone without changing their
-instants. Mixing known zoned and unzoned timestamps raises an explicit error.
-
-`iam.controls.IAMworkbook.addData` accepts the same `RepeatPolicy` name-value
-argument and delegates to `append`, so scripted and workbook merges apply the
-same duplicate and metadata rules.
-
-The frame sorts rows by model, scenario, variable, region, unit, run ID,
-version, and year. Series conversions retain all supported observations,
-including rows whose value is missing.
-
-Table and timeseries inputs use the same validation, unit normalization, and
-row ordering. Each timeseries must contain exactly one real numeric value
-column with one value per annual year, and a scalar `Version` (which may be
-`NaN`). Multiple timetable variables, matrix-valued columns, and mismatched
-year/value lengths are rejected. Timetable row times must be January 1 at
-midnight and agree with `Years`; duration coordinates, missing dates, and
-subannual timestamps are rejected rather than silently relabeled.
-
-## Values and annual years
-
-Years must be real, finite integer numbers. Year selectors passed to `filter`
-must also be finite integers; text selectors are accepted only when every
-entry represents an integer year. Invalid entries raise an error instead of
-being ignored.
-
-`Value` must be real numeric data. `NaN` represents an unavailable observation
-and is preserved; it is never converted to zero. Infinite values are rejected.
-An empty `Unit` string represents an unknown unit. Unknown units are retained
-as-is and are not assumed compatible with other units.
-
-## MATLAB behavior
-
-Tables provide row selection, sorting, and structured identity comparison.
-Frames do not silently discard extra columns or fill missing observations.
-Datetime observations and subannual dimensions are not part of this annual
-contract.
+See [Explore an IAM database](IAMEnvironment.md) for retrieval and the
+[toolbox index](index.md) for other guides.

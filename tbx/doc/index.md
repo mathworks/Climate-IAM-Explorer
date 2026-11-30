@@ -1,35 +1,73 @@
 # Climate IAM Explorer
 
-Explore integrated assessment model (IAM) scenario data in MATLAB. Browse
-scenario databases, select models, scenarios, variables, and regions, and
-work with annual observations as tables or time series.
+Climate IAM Explorer lets you browse integrated assessment model (IAM)
+scenarios, retrieve annual data, and work with scenario observations in MATLAB.
 
-## Getting started
+## Start here
 
-Launch the graphical explorer by entering `IAMDataExplorer` in MATLAB.
-Use the app to browse data, select series, and compare line or bar plots.
+Launch the graphical explorer with:
 
-For a guided walkthrough, open the
-[Getting Started live script](mfiles/GettingStarted.m) in MATLAB.
+```matlab
+IAMDataExplorer
+```
 
-## Explore scenario databases
+For a guided walkthrough, open the [Getting Started live script](mfiles/GettingStarted.m).
+The `IAMdoc` function opens this documentation from MATLAB.
 
-[IAMEnvironment](IAMEnvironment.md) describes how to discover available runs,
-filter selections, retrieve data, and inspect scenario metadata. Retrieve
-individual series with `getTimeSeries()` or an annual dataset with `getFrame()`.
+## Toolbox API
 
-## Work with annual data
+| Task | Main entry point | What it does |
+|---|---|---|
+| Connect to IAM scenario data | [`iam.data.IIASAconnection`](IIASAconnection.md) | Select an IIASA database and access its catalogues, runs, metadata, and data. |
+| Explore runs and retrieve data | [`iam.IAMEnvironment`](IAMEnvironment.md) | Filter models, scenarios, variables, and regions; inspect run metadata; retrieve time series or frames. |
+| Select and analyze annual observations | [`iam.IAMFrame`](IAMFrame.md) | Filter, merge, convert, calculate, validate, and summarize annual data. |
+| Plot and exchange individual series | `iam.IAMTimeseries` | Convert frames to plot-ready series and use series plotting or arithmetic operations. |
 
-[IAMFrame](IAMFrame.md) describes the annual data format, observation identity,
-units, missing values, and validation rules. Construct a frame from downloaded
-series or a local long-format MATLAB table.
+## Typical workflow
 
-Use `filter()` to select observations, `toTable()` for a long table,
-`timeseries()` for a wide table, and `toTimeseries()` to obtain series for
-plotting. `RunInfo` carries attached source metadata.
+```matlab
+connection = iam.data.IIASAconnection("ngfs_phase_3");
+environment = iam.IAMEnvironment(connection);
 
-## Documentation topics
+frame = environment.getFrame( ...
+    models="GCAM5.3_NGFS", ...
+    regions="World", ...
+    variables="Primary Energy");
 
-- [Explore databases and retrieve scenario data](IAMEnvironment.md)
-- [Annual observations and the IAMFrame data contract](IAMFrame.md)
-- [Getting Started live script](mfiles/GettingStarted.m)
+frame.summary()
+```
+
+The [IIASA connection guide](IIASAconnection.md) explains environment
+selection. The [environment guide](IAMEnvironment.md) covers discovery and
+retrieval. The [frame guide](IAMFrame.md) lists every public `IAMFrame`
+property and method.
+
+## Available operations
+
+### `iam.IAMEnvironment`
+
+- **Manage the active database:** `viewEnvironments`, `changeEnvironment`,
+  `reloadEnvironment`; inspect `Environment`, `Models`, `Scenarios`,
+  `Variables`, `Regions`, `RunList`, and `Metadata`.
+- **Filter catalogues and runs:** `filterVariables`, `filterRegions`,
+  `filterRuns`.
+- **Retrieve data:** `getTimeSeries`, `getFrame`, `getRunVariables`.
+- **Inspect runs:** `index`, `meta`, `runProperties`.
+- **Read catalogue descriptions:** `getModelDocumentation`,
+  `getScenarioDocumentation`, `getTimeseriesDocumentation`,
+  `getRegionDocumentation`.
+
+### `iam.IAMFrame`
+
+- **Inspect and convert:** `toTable`, `summary`, `head`, `tail`, `timeseries`,
+  `toTimeseries`; properties `Models`, `Scenarios`, `Variables`, `Regions`,
+  `Units`, `RunIds`, `Years`, `RunInfo`, and `Provenance`.
+- **Select and combine:** `filter`, `append`.
+- **Attach local scenario annotations:** `meta`, `setMeta`.
+- **Transform values:** `convertUnit`, `calculate`, `share`, `compareBaseline`.
+- **Check data and label scenarios:** `requireData`, `validate`, `categorize`.
+
+## Data source
+
+The data connection documented here is IIASA. See
+[Connect to IIASA data](IIASAconnection.md) to choose an environment.
