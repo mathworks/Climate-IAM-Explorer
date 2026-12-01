@@ -47,23 +47,24 @@ An internet connection is needed to browse and download online scenario data. Do
 
 ## Retrieve data with the MATLAB API
 
-Use the API to make repeatable queries and work directly with annual observations. This example retrieves global CO2 emissions from GCAM models in the NGFS Phase 5 database:
+Use the API to make repeatable queries and work directly with annual observations. Start by connecting to the NGFS Phase 5 database:
 
 ```matlab
 connection = iam.data.IIASAconnection("ngfs_phase_5");
 environment = iam.IAMEnvironment(connection);
+```
 
-frame = environment.getFrame( ...
+### Query and plot time series
+
+`getTimeSeries` retrieves `iam.IAMTimeseries` objects that you can plot directly. For example, compare global CO2 emissions across GCAM scenarios:
+
+```matlab
+series = environment.getTimeSeries( ...
     models="GCAM*", ...
     variables="Emissions|CO2", ...
     regions="World", ...
     strict=true);
 
-% Inspect the available series.
-frame.summary()
-
-% Compare the retrieved trajectories.
-series = frame.toTimeseries();
 if ~isempty(series)
     figure;
     plot(series, LineWidth=1.5);
@@ -72,16 +73,54 @@ end
 
 `strict=true` selects exact names while still allowing wildcard patterns such as `GCAM*`. The default is case-insensitive substring matching. Available models, scenarios, and variables depend on the database; inspect `environment.Models`, `environment.Scenarios`, and `environment.Variables` to discover them. Use `connection.getEnvironments()` to list databases.
 
-### Work with downloaded data
+### Analyze a dataset with IAMFrame
 
-`iam.IAMFrame` keeps annual observations together with their model, scenario, region, variable, unit, and version labels. You can:
+`getFrame` retrieves an `iam.IAMFrame` for selecting, calculating, and validating annual observations. Model, scenario, region, variable, unit, and version labels stay attached to the data. Use `meta="all"` to include available provider metadata:
 
-- Filter and combine datasets while retaining source metadata.
-- Attach local scenario annotations and select data by metadata.
-- Convert units, calculate ratios, and compare scenarios against a baseline.
-- Check required data coverage and value bounds, with reports identifying missing data and violations.
+```matlab
+electricityVariables = ["Secondary Energy|Electricity", ...
+    "Secondary Energy|Electricity|Solar"];
+frame = environment.getFrame( ...
+    models="GCAM*", variables=electricityVariables, ...
+    regions="World", meta="all", strict=true);
 
-For direct plotting, `iam.IAMTimeseries` provides line and bar charts. Convert between frames and time series to move between analysis and plotting.
+frame.summary()
+frame.RunInfo
+```
+
+For example, select 2030 and 2050, check that both electricity variables are available, convert their units, and calculate solar's share of global electricity generation:
+
+```matlab
+energy = frame.filter(years=[2030 2050]);
+
+% Check that each scenario has both variables in both years.
+coverage = energy.checkCoverage( ...
+    variables=electricityVariables, years=[2030 2050]);
+coverage.MissingRequirements
+
+energy = energy.convertUnit("EJ/yr", "PJ/yr");
+[solarShare, ratioReport] = energy.calculateRatio( ...
+    "Secondary Energy|Electricity|Solar", ...
+    "Secondary Energy|Electricity", "Solar share", ...
+    Convention="percent");
+solarShare.head()
+```
+
+The calculation aligns observations by model, scenario, version, region, and year. Missing operands and zero denominators produce `NaN` and are recorded in `ratioReport`; coverage reports identify missing observations and values.
+
+You can also attach local scenario annotations based on value checks, then select scenarios by metadata. Here, `categorize` labels scenarios whose available solar shares pass a 0–100% bounds check:
+
+```matlab
+[tagged, bounds] = solarShare.categorize( ...
+    "ShareCheck", "Within bounds", LowerBound=0, UpperBound=100);
+bounds.Violations
+
+accepted = tagged.filter( ...
+    metadata=struct(ShareCheck="Within bounds"), strict=true);
+accepted.getMetadata()
+```
+
+Filtering, conversions, calculations, and annotations return new frames. Derived observations retain links to their sources in `Provenance`. Other operations include combining datasets with `append`, named arithmetic with `calculate`, and scenario comparisons with `compareBaseline`. See the [IAMFrame guide](tbx/doc/IAMFrame.md) for the full workflow and reporting options.
 
 ## Guides and API reference
 
