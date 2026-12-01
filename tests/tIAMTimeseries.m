@@ -81,6 +81,20 @@ classdef tIAMTimeseries < matlab.unittest.TestCase
             tc.verifyEqual(out.Unit, "EJ/yr")
         end
 
+        function testToTimetableSynchronizesSparseSeries(tc)
+            left = testSeries("Scenario A","Energy",101,[1;2]);
+            [~,rightData] = testSeries("Scenario B","Energy",202,[3;4]);
+            rightData.years = [2030;2040];
+            rightData.values.Year = datetime(rightData.years,1,1,Format="yyyy");
+            series = [left,iam.IAMTimeseries(rightData)];
+
+            result = series.toTimetable();
+
+            tc.verifyClass(result,"timetable")
+            tc.verifyEqual(year(result.Properties.RowTimes),[2020;2030;2040])
+            tc.verifyEqual(result{:,:},[1 NaN;2 3;NaN 4])
+        end
+
         function testArithmeticMatchesSeriesByIdentityWhenReordered(tc)
             left = [testSeries("Scenario A","Energy",101,[1;2]), ...
                 testSeries("Scenario B","Energy",202,[10;20])];
@@ -102,11 +116,11 @@ classdef tIAMTimeseries < matlab.unittest.TestCase
                 "iam:IAMTimeseries:IncompatibleOperands")
         end
 
-        function testNamedShareWrapperDelegatesToFrameCalculation(tc)
+        function testNamedRatioWrapperDelegatesToFrameCalculation(tc)
             series = [testSeries("Scenario A","Numerator",101,[2;4]), ...
                 testSeries("Scenario A","Denominator",101,[4;8])];
 
-            [share,report] = series.share("Numerator","Denominator","Share");
+            [share,report] = series.calculateRatio("Numerator","Denominator","Share");
 
             tc.verifyEqual(share.Variable,"Share")
             tc.verifyEqual(share.Unit,"fraction")
@@ -157,7 +171,7 @@ classdef tIAMTimeseries < matlab.unittest.TestCase
         function testNamedSeriesCalculationRetainsBothSources(tc)
             series = [testSeries("Scenario A","A",7,[1;2]), ...
                 testSeries("Scenario A","B",8,[2;4])];
-            result = series.share("A","B","Share").toFrame();
+            result = series.calculateRatio("A","B","Share").toFrame();
             tc.verifyEqual(sort(result.RunInfo.run_id),[7;8])
             tc.verifyEqual(unique(result.Provenance.SourceRunId),[7;8])
         end

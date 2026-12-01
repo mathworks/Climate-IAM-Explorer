@@ -4,7 +4,7 @@ if isa(data,"iam.IAMFrame")
 else
     frame = iam.IAMFrame(data);
 end
-shares = frame.share(suBar,totalVar,"Market Share");
+shares = frame.calculateRatio(suBar,totalVar,"Market Share");
 change = shares.compareBaseline(scenarioTarget,scenarioBase, ...
     "Market Share","Market Share Shock",Operation="percentChange");
 observations = change.toTable();

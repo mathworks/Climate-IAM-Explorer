@@ -71,11 +71,11 @@ baseSector = getUpperSector(sector) %[output:9d00a2e3]
 %[text] IAMFrame calculates this share directly for Africa:
   %[control:button:655e]{"position":[1,2]}
 %[text] ```matlabCodeExample
-%[text] coalAfricaShares = WITCHFrame.share(sector,baseSector,"Market Share", ...
+%[text] coalAfricaShares = WITCHFrame.calculateRatio(sector,baseSector,"Market Share", ...
 %[text]     Convention="percent").filter(regions="AFRICA").toTimeseries();
 %[text] CoalInAfrica = synchronize(coalAfricaShares.Values);
 %[text] ```
-coalAfricaShares = WITCHFrame.share(sector,baseSector,"Market Share",Convention="percent").filter(regions="AFRICA").toTimeseries();
+coalAfricaShares = WITCHFrame.calculateRatio(sector,baseSector,"Market Share",Convention="percent").filter(regions="AFRICA").toTimeseries();
 CoalInAfrica = synchronize(coalAfricaShares.Values);
 msCoalAfrica = CoalInAfrica{:,:};
 %[text] This results in the following values for the three selected scenarios:
@@ -118,7 +118,7 @@ lg.Location = "eastoutside"; %[output:5d2570a6]
 sector = "Secondary Energy|Electricity|Wind";
 baseSector = getUpperSector(sector);
 
-windEuropeShares = WITCHFrame.share(sector,baseSector,"Market Share",Convention="percent").filter(regions="EUROPE").toTimeseries();
+windEuropeShares = WITCHFrame.calculateRatio(sector,baseSector,"Market Share",Convention="percent").filter(regions="EUROPE").toTimeseries();
 WindInEurope = synchronize(windEuropeShares.Values);
 msWindEurope = WindInEurope{:,:};
 %[text] As before, we can then plot these results and visualize the market share trends for the given variable:

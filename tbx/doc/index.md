@@ -59,13 +59,13 @@ property and method.
 
 ### `iam.IAMFrame`
 
-- **Inspect and convert:** `toTable`, `summary`, `head`, `tail`, `timeseries`,
+- **Inspect and convert:** `toTable`, `summary`, `head`, `tail`, `unstack`,
   `toTimeseries`; properties `Models`, `Scenarios`, `Variables`, `Regions`,
   `Units`, `RunIds`, `Years`, `RunInfo`, and `Provenance`.
 - **Select and combine:** `filter`, `append`.
-- **Attach local scenario annotations:** `meta`, `setMeta`.
-- **Transform values:** `convertUnit`, `calculate`, `share`, `compareBaseline`.
-- **Check data and label scenarios:** `requireData`, `validate`, `categorize`.
+- **Attach local scenario annotations:** `getMetadata`, `setMetadata`.
+- **Transform values:** `convertUnit`, `calculate`, `calculateRatio`, `compareBaseline`.
+- **Check data and label scenarios:** `checkCoverage`, `checkBounds`, `categorize`.
 
 ## Data source
 

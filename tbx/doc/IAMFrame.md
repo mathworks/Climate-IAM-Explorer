@@ -94,10 +94,10 @@ combined = frame.append(other, RepeatPolicy="deduplicate");
 
 ## Local scenario annotations
 
-`meta()` returns the frame's local annotation table, keyed by `Model`,
+`getMetadata()` returns the frame's local annotation table, keyed by `Model`,
 `Scenario`, and `Version`. Provider metadata remains in `RunInfo`.
 
-`setMeta(table)` returns a new frame with supplied annotation values added or
+`setMetadata(table)` returns a new frame with supplied annotation values added or
 updated. The supplied keys must identify scenarios present in the frame. Use
 the same `Version` for a versioned scenario; an omitted version in the table
 represents `NaN` (an unversioned scenario). Missing values clear an existing
@@ -111,7 +111,7 @@ frames are filtered, appended, or converted to time series.
 ```matlab
 annotations = table("Model A", "Scenario A", NaN, "Reviewed", ...
     VariableNames=["Model", "Scenario", "Version", "Review status"]);
-tagged = frame.setMeta(annotations);
+tagged = frame.setMetadata(annotations);
 reviewed = tagged.filter(metadata=struct(Review_status="Reviewed"), strict=true);
 ```
 
@@ -166,16 +166,17 @@ report. The report includes `MissingOperands` and `ZeroDenominators` tables.
     "Emissions difference", Unit="Mt CO2/yr");
 ```
 
-### `share`
+### `calculateRatio`
 
-`share(numeratorVariable, denominatorVariable, outputVariable)` divides two
-variables with the same unit. The default `Convention="fraction"` returns a
-ratio with unit label `fraction`. Use `Convention="percent"` for values on a
-0–100 scale with unit `%`. Missing inputs and zero denominators are reported
-as for `calculate`.
+`calculateRatio(numeratorVariable, denominatorVariable, outputVariable)`
+divides two variables with the same known unit. The default `Convention="fraction"`
+returns a ratio with unit label `fraction`. Use `Convention="percent"` to
+multiply the ratio by 100 and use unit `%`. Ratios can be negative or exceed
+one; percentages can exceed 100. Missing inputs and zero denominators produce
+`NaN` and are reported as for `calculate`.
 
 ```matlab
-[share, report] = frame.share("Renewables", "Primary Energy", ...
+[ratio, report] = frame.calculateRatio("Renewables", "Primary Energy", ...
     "Renewables share", Convention="percent");
 ```
 
@@ -201,19 +202,24 @@ Missing inputs do not create source links for invented observations.
 
 Both check methods return a report struct with `Status`, `CheckedCount`,
 `Scenarios`, `Violations`, and `MissingRequirements`. Overall and per-scenario
-statuses are `"Passed"`, `"Failed"`, or `"NotChecked"`. `requireData` checks
-required coordinate coverage; `validate` checks the selected observations
+statuses are `"Passed"`, `"Failed"`, or `"NotChecked"`. `checkCoverage` checks
+required coordinate coverage; `checkBounds` checks the selected observations
 already present in the frame.
 
-### `requireData`
+### `checkCoverage`
 
-`requireData(...)` checks that every requested combination of variables,
+`checkCoverage(...)` checks that every requested combination of variables,
 regions, units, and years has a non-`NaN` observation for every scenario in
 scope. Specify at least one required coordinate. These are literal values;
 wildcard names are not accepted. Use `Filter` to restrict the scenario scope.
+Each scenario is identified by model, scenario, and version. Supplied
+coordinates form all combinations; omitted coordinates are unrestricted.
+Absent rows and `NaN` values fail a requirement. Missing data is reported as
+`Failed` rather than throwing an error. An empty scope is `NotChecked`.
+The check cannot detect an entirely absent scenario.
 
 ```matlab
-[coverage, checked] = frame.requireData( ...
+[coverage, checked] = frame.checkCoverage( ...
     variables="Emissions|CO2", regions="World", years=[2020 2030], ...
     Filter=struct(models="GCAM*"), ExcludeOnFail=true);
 coverage.MissingRequirements
@@ -223,9 +229,9 @@ The optional second output is a new frame. When `ExcludeOnFail=true`, it
 records `Excluded=1` for failed scenarios, `0` for passed scenarios, and
 `NaN` for unchecked scenarios. It does not delete observations.
 
-### `validate`
+### `checkBounds`
 
-`validate(...)` checks selected values against inclusive `LowerBound` and
+`checkBounds(...)` checks selected values against inclusive `LowerBound` and
 `UpperBound` limits. Bounds default to negative and positive infinity.
 `Filter` selects scenario scope and observations to check; use `variables`,
 `regions`, `units`, and `years` in that struct to select the checked data.
@@ -233,11 +239,11 @@ Scenarios with no selected observations or with selected `NaN` values are
 reported as `NotChecked` unless an observed value already violates a bound.
 Absent coordinate combinations are not detected by this bounds check. For
 example, selecting `years=[2020 2030]` can return `Passed` when only a valid
-2020 observation exists. Use `requireData(years=[2020 2030], ...)` to check
+2020 observation exists. Use `checkCoverage(years=[2020 2030], ...)` to check
 that both years are available.
 
 ```matlab
-[report, checked] = frame.validate( ...
+[report, checked] = frame.checkBounds( ...
     LowerBound=0, UpperBound=150, ...
     Filter=struct(variables="Emissions|CO2", units="Mt CO2/yr", strict=true), ...
     ExcludeOnFail=true);
@@ -245,17 +251,17 @@ report.Violations
 ```
 
 `ExcludeOnFail=true` returns a new frame with the same `Excluded` annotation
-behavior as `requireData`. Existing exclusions remain set until cleared with
-`setMeta`.
+behavior as `checkCoverage`. Existing exclusions remain set until cleared
+with `setMetadata`.
 
 ### `categorize`
 
 `categorize(name, value, ...)` adds a local text annotation for scenarios that
-pass `validate` on their selected observations. Failed and unchecked scenarios
-in the selected scope have that annotation cleared; scenarios outside the scope
-are unchanged.
+pass `checkBounds` on their selected observations. Failed and unchecked
+scenarios in the selected scope have that annotation cleared; scenarios
+outside the scope are unchanged.
 The annotation name must not duplicate a provider metadata field.
-Use `requireData` to check required coordinate coverage before categorizing.
+Use `checkCoverage` to check required coordinate coverage before categorizing.
 
 ```matlab
 [categorized, report] = frame.categorize( ...
@@ -265,7 +271,7 @@ Use `requireData` to check required coordinate coverage before categorizing.
 
 ## Convert between table shapes
 
-`timeseries()` returns a wide table with one row per series identity and
+`unstack()` returns a wide table with one row per series identity and
 `Y<year>` columns for annual values. Missing year/series combinations are
 `NaN`. This table contains only series identities and annual values; attached
 metadata and provenance remain accessible on the original frame.
@@ -274,12 +280,12 @@ plotting and series workflows, retaining provider records, local annotations,
 and provenance in their `RunInfo`, `Metadata`, and `Provenance` properties.
 
 ```matlab
-wide = frame.timeseries();
+wide = frame.unstack();
 series = frame.toTimeseries();
 plot(series)
 ```
 
-For an empty frame, `timeseries()` returns an empty summary table and
+For an empty frame, `unstack()` returns an empty summary table and
 `toTimeseries()` returns `iam.IAMTimeseries.empty()`.
 
 ## Public method reference
@@ -288,21 +294,38 @@ For an empty frame, `timeseries()` returns an empty summary table and
 |---|---|
 | `iam.IAMFrame(data, ...)` | Construct from annual table data or `iam.IAMTimeseries`; optionally attach `RunInfo`, `Metadata`, and `Provenance`. |
 | `toTable()` | Return long-format observations. |
-| `meta()` | Return keyed local scenario annotations. |
-| `setMeta(metadata)` | Add, update, or clear local annotations. |
+| `getMetadata()` | Return keyed local scenario annotations. |
+| `setMetadata(metadata)` | Add, update, or clear local annotations. |
 | `filter(...)` | Select rows by identity, year, run, or metadata. |
 | `append(other, RepeatPolicy=...)` | Merge frames and their attached metadata. |
 | `convertUnit(sourceUnit, targetUnit, Factor=...)` | Convert values with a known or explicit factor. |
 | `calculate(left, operation, right, output, Unit=...)` | Calculate two aligned variables. |
-| `share(numerator, denominator, output, Convention=...)` | Calculate a fraction or percentage. |
+| `calculateRatio(numerator, denominator, output, Convention=...)` | Calculate a fraction or percentage. |
 | `compareBaseline(target, baseline, variable, output, Operation=...)` | Compare scenarios by annual identity. |
-| `requireData(...)` | Check required coordinate coverage. |
-| `validate(...)` | Check selected values against bounds. |
+| `checkCoverage(...)` | Check required coordinate coverage. |
+| `checkBounds(...)` | Check selected values against bounds. |
 | `categorize(name, value, ...)` | Annotate scenarios whose selected observations pass validation. |
 | `summary()` | List series identities and row counts. |
 | `head(n)`, `tail(n)` | Inspect the first or last observation rows. |
-| `timeseries()` | Return a wide table with year columns. |
+| `unstack()` | Return a wide table with year columns. |
 | `toTimeseries()` | Convert to plotting-compatible series objects. |
+
+## API migration
+
+The former names have been removed. Update existing calls as follows:
+
+| Former call | Replacement |
+|---|---|
+| `frame.timeseries()` | `frame.unstack()` |
+| `frame.meta()` | `frame.getMetadata()` |
+| `frame.setMeta(...)` | `frame.setMetadata(...)` |
+| `frame.share(...)` | `frame.calculateRatio(...)` |
+| `frame.requireData(...)` | `frame.checkCoverage(...)` |
+| `frame.validate(...)` | `frame.checkBounds(...)` |
+
+`frame.toTable()` continues to return the long observation table, and
+`frame.toTimeseries()` remains an explicit series conversion. Calculations,
+report schemas, metadata updates, and error identifiers are unchanged.
 
 See [Explore an IAM database](IAMEnvironment.md) for retrieval and the
 [toolbox index](index.md) for other guides.
