@@ -39,12 +39,12 @@ series.uniqueVariables()
 
 ## Convert to tables and frames
 
-`toTable()` synchronizes the series values into a wide timetable.
+`toTimetable()` synchronizes the series values into a wide timetable.
 `toFrame()` returns an `iam.IAMFrame`, preserving available run metadata,
 local annotations, and provenance.
 
 ```matlab
-wide = series.toTable();
+wide = series.toTimetable();
 frame = series.toFrame();
 ```
 
@@ -71,8 +71,9 @@ rules, alignment, units, and report details.
 - `convertUnit(sourceUnit, targetUnit, Factor=...)` converts matching units.
 - `calculate(leftVariable, operation, rightVariable, outputVariable,
   Unit=...)` calculates `add`, `subtract`, `multiply`, or `divide` results.
-- `share(numeratorVariable, denominatorVariable, outputVariable,
-  Convention=...)` calculates a fraction or percent share.
+- `calculateRatio(numeratorVariable, denominatorVariable, outputVariable,
+  Convention=...)` calculates a same-unit ratio, optionally multiplied by
+  100 for percentages. Values are not restricted to a part-to-whole share.
 - `compareBaseline(targetScenario, baselineScenario, variable,
   outputVariable, Operation=...)` calculates a scenario difference or percent
   change.
@@ -128,7 +129,7 @@ element of `obj`.
 | Method | Purpose |
 |---|---|
 | `iam.IAMTimeseries(data)` | Construct series from a struct array. |
-| `toTable()` | Synchronize values into a wide timetable. |
+| `toTimetable()` | Synchronize values into a wide timetable. |
 | `toFrame()` | Convert to `iam.IAMFrame`. |
 | `summary()` | Summarize series labels. |
 | `getRunList()` | Return a table of series and run identities. |
@@ -136,10 +137,17 @@ element of `obj`.
 | `legendLabels()` | Return compact plot legend labels. |
 | `convertUnit(...)` | Convert selected unit labels and values. |
 | `calculate(...)` | Calculate a named result from two variables. |
-| `share(...)` | Calculate a fraction or percentage. |
+| `calculateRatio(...)` | Calculate a fraction or percentage. |
 | `compareBaseline(...)` | Compare a scenario with its baseline. |
 | `plus`, `minus`, `times`, `rdivide` | Apply arithmetic to matching series. |
 | `plot(...)`, `bar(...)` | Plot series as lines or bars. |
 | `ismember(obj, candidates)` | Test candidate series for membership in an array. |
+
+## API migration
+
+The former names have been removed. Use `series.toTimetable()` in place of
+`series.toTable()`, and `series.calculateRatio(...)` in place of
+`series.share(...)`. `series.toFrame()` remains unchanged, as do the
+calculation and conversion results.
 
 See the [toolbox index](index.md) for the documentation map.

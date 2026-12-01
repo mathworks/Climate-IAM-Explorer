@@ -22,13 +22,13 @@ classdef tHTMLComponents < matlab.uitest.TestCase
     methods (Test, TestTags=["GUI","HTML"])
         function selectionPreservesMetadata(tc)
             frame = HTMLTestSupport.frame();
-            frame = frame.setMeta(table("Model B", "Scenario B", 1, "Selected", ...
+            frame = frame.setMetadata(table("Model B", "Scenario B", 1, "Selected", ...
                 VariableNames=["Model","Scenario","Version","Category"]));
             tc.Search.loadData(frame);
             tc.Search.select(tc.Search.Records.ID(2));
             selected = tc.Search.SelectedFrameData;
             tc.verifyEqual(selected.RunIds, 202);
-            tc.verifyEqual(selected.meta().Category, "Selected");
+            tc.verifyEqual(selected.getMetadata().Category, "Selected");
             tc.verifyEqual(height(selected.toTable()), 2);
         end
 
@@ -212,7 +212,7 @@ classdef tHTMLComponents < matlab.uitest.TestCase
 
         function workspaceExportUsesOnlySelectedRows(tc)
             frame = HTMLTestSupport.frame();
-            frame = frame.setMeta(table("Model B","Scenario B",1,"Selected", ...
+            frame = frame.setMetadata(table("Model B","Scenario B",1,"Selected", ...
                 VariableNames=["Model","Scenario","Version","Category"]));
             tc.Search.loadData(frame);
             tc.Search.WorkspaceExportRequestedFcn = @(series) tc.Probe.recordWorkspaceExport(series);
@@ -222,7 +222,7 @@ classdef tHTMLComponents < matlab.uitest.TestCase
             exported = tc.Probe.ExportedSeries.toFrame();
 
             tc.verifyEqual(exported.RunIds,202);
-            tc.verifyEqual(exported.meta().Category,"Selected");
+            tc.verifyEqual(exported.getMetadata().Category,"Selected");
             tc.verifyEqual(state.workspaceExportTooltip,'Export selected series to workspace');
             tc.verifySubstring(state.selectionStatus,'1 series exported to workspace');
         end

@@ -61,15 +61,29 @@ classdef tIAMFrame < matlab.unittest.TestCase
             tc.verifyEqual(filtered.Years, [2030; 2040])
         end
 
-        function testTimeseriesReturnsWideTable(tc)
+        function testUnstackReturnsWideTable(tc)
             frame = iam.IAMFrame(buildSampleTimeseries());
 
-            wide = frame.timeseries();
+            wide = frame.unstack();
 
             tc.verifyEqual(height(wide), 2)
             tc.verifyTrue(all(ismember(["Y2020", "Y2030", "Y2040"], string(wide.Properties.VariableNames))))
             tc.verifyEqual(wide.Y2030(1), 2)
             tc.verifyEqual(wide.Y2040(2), 30)
+        end
+
+        function testUnstackPadsMissingSeriesYears(tc)
+            original = iam.IAMFrame(buildSampleTimeseries()).toTable();
+            data = original(~(original.Model == "Model A" & original.Year == 2030),:);
+            frame = iam.IAMFrame(data);
+
+            wide = frame.unstack();
+
+            tc.verifyEqual(string(wide.Properties.VariableNames(end-2:end)), ...
+                ["Y2020","Y2030","Y2040"])
+            tc.verifyTrue(isnan(wide.Y2030(wide.Model == "Model A")))
+            tc.verifyEqual(wide.Y2030(wide.Model == "Model B"),20)
+            tc.verifyEqual(frame.toTable(),data)
         end
 
         function testRoundTripToTimeseries(tc)
@@ -142,6 +156,9 @@ classdef tIAMFrame < matlab.unittest.TestCase
 
             tc.verifyEmpty(frame.toTable())
             tc.verifyEmpty(frame.summary())
+            tc.verifyEqual(frame.unstack(),frame.summary())
+            tc.verifyClass(frame.toTimeseries(),"iam.IAMTimeseries")
+            tc.verifyEmpty(frame.toTimeseries())
         end
 
         function testAppendRejectsDuplicateObservations(tc)
@@ -658,13 +675,13 @@ classdef tIAMFrame < matlab.unittest.TestCase
             data = calculationData();
             data = data(1:2,:);
             data.RunId = [7;8];
-            frame = iam.IAMFrame(data).setMeta(table("Model A","Scenario One",1,"Reviewed", ...
+            frame = iam.IAMFrame(data).setMetadata(table("Model A","Scenario One",1,"Reviewed", ...
                 VariableNames=["Model","Scenario","Version","Review"]));
-            result = frame.share("A","B","Share");
+            result = frame.calculateRatio("A","B","Share");
             tc.verifyTrue(isnan(result.RunIds))
             tc.verifyEqual(sort(result.RunInfo.run_id),[7;8])
             tc.verifyEqual(sort(result.Provenance.SourceRunId),[7;8])
-            tc.verifyEqual(result.meta().Review,"Reviewed")
+            tc.verifyEqual(result.getMetadata().Review,"Reviewed")
         end
 
         function testDerivedResultEnrichesIdOnlySourceRecords(tc, SourceIdName)
@@ -672,7 +689,7 @@ classdef tIAMFrame < matlab.unittest.TestCase
             data = data(1:2,:);
             data.RunId = [7;8];
             info = table([7;8],["A source";"B source"],VariableNames=[SourceIdName,"Source"]);
-            result = iam.IAMFrame(data,RunInfo=info).share("A","B","Share");
+            result = iam.IAMFrame(data,RunInfo=info).calculateRatio("A","B","Share");
             tc.verifyEqual(sort(result.RunInfo.run_id),[7;8])
             tc.verifyEqual(result.RunInfo.scenario,repmat("Scenario One",2,1))
             tc.verifyEqual(result.RunInfo.Source,["A source";"B source"])
@@ -698,7 +715,7 @@ classdef tIAMFrame < matlab.unittest.TestCase
         function testDerivedProvenanceSurvivesConversionAndRoundTrip(tc)
             info = table(["Model A";"Model A"],["Policy";"Baseline"], ...
                 [1;1],[201;101],VariableNames=["model","scenario","version","run_id"]);
-            frame = iam.IAMFrame(baselineData(),RunInfo=info).setMeta(table( ...
+            frame = iam.IAMFrame(baselineData(),RunInfo=info).setMetadata(table( ...
                 "Model A","Policy",1,"Reviewed", ...
                 VariableNames=["Model","Scenario","Version","Review"]));
             result = frame.compareBaseline("Policy","Baseline","Emissions","Difference");
@@ -706,7 +723,7 @@ classdef tIAMFrame < matlab.unittest.TestCase
             roundTrip = converted.toTimeseries().toFrame();
             tc.verifyEqual(roundTrip.toTable(),converted.toTable())
             tc.verifyEqual(roundTrip.RunInfo,converted.RunInfo)
-            tc.verifyEqual(roundTrip.meta(),converted.meta())
+            tc.verifyEqual(roundTrip.getMetadata(),converted.getMetadata())
             tc.verifyEqual(roundTrip.Provenance,converted.Provenance)
             tc.verifyEqual(unique(converted.Provenance.Unit),"kt CO2/yr")
             tc.verifyEqual(unique(converted.Provenance.SourceUnit),"Mt CO2/yr")
@@ -734,7 +751,7 @@ classdef tIAMFrame < matlab.unittest.TestCase
             data = calculationData();
             data = data(1:2,:);
             data.RunId = [7;8];
-            share = iam.IAMFrame(data).share("A","B","Share");
+            share = iam.IAMFrame(data).calculateRatio("A","B","Share");
             result = share.calculate("Share","add","Share","Double share",Unit="fraction");
             tc.verifyEqual(result.toTable().Value,1,AbsTol=1e-12)
             tc.verifyEqual(sort(result.RunInfo.run_id),[7;8])
@@ -757,7 +774,7 @@ classdef tIAMFrame < matlab.unittest.TestCase
                 ["Source One";"Source Two"], ...
                 VariableNames=["Model","Scenario","Version","RunId","Source"]);
             frame = iam.IAMFrame(calculationData(),RunInfo=runInfo);
-            annotated = frame.setMeta(table(["Model A";"Model A"], ...
+            annotated = frame.setMetadata(table(["Model A";"Model A"], ...
                 ["Scenario One";"Scenario Two"], [1;1], ["Reviewed";"New"], ...
                 VariableNames=["Model","Scenario","Version","Review"]));
 
@@ -788,8 +805,8 @@ classdef tIAMFrame < matlab.unittest.TestCase
             tc.verifyEqual(product.toTable().Value(world),8,AbsTol=1e-12)
             tc.verifyEqual(report.ComputedCount,2)
             tc.verifyEqual(height(report.MissingOperands),2)
-            tc.verifyEqual(height(result.meta()),2)
-            tc.verifyEqual(annotated.meta().Review,["Reviewed";"New"])
+            tc.verifyEqual(height(result.getMetadata()),2)
+            tc.verifyEqual(annotated.getMetadata().Review,["Reviewed";"New"])
             tc.verifyEqual(height(result.RunInfo),2)
             tc.verifyEqual(result.toTable().RunId(world),101)
             tc.verifyEqual(frame.Variables,["A";"B"])
@@ -815,7 +832,7 @@ classdef tIAMFrame < matlab.unittest.TestCase
             incompatibleFrame = iam.IAMFrame(incompatible);
             tc.verifyError(@() incompatibleFrame.calculate("A","add","B", ...
                 "Total",Unit="EJ/yr"),"iam:IAMFrame:IncompatibleUnits")
-            tc.verifyError(@() incompatibleFrame.share("A","B","Share"), ...
+            tc.verifyError(@() incompatibleFrame.calculateRatio("A","B","Share"), ...
                 "iam:IAMFrame:IncompatibleUnits")
 
             unknown = calculationData();
@@ -825,11 +842,11 @@ classdef tIAMFrame < matlab.unittest.TestCase
                 "Ratio",Unit="fraction"),"iam:IAMFrame:UnknownUnit")
         end
 
-        function testShareUsesDeclaredFractionAndPercentConventions(tc)
+        function testRatioUsesDeclaredFractionAndPercentConventions(tc)
             frame = iam.IAMFrame(calculationData());
 
-            [fraction,report] = frame.share("A","B","Share");
-            percent = frame.share("A","B","Share",Convention="percent");
+            [fraction,report] = frame.calculateRatio("A","B","Share");
+            percent = frame.calculateRatio("A","B","Share",Convention="percent");
             first = fraction.toTable().Scenario == "Scenario One" & ...
                 fraction.toTable().Region == "World";
             firstPercent = percent.toTable().Scenario == "Scenario One" & ...
@@ -842,24 +859,37 @@ classdef tIAMFrame < matlab.unittest.TestCase
             tc.verifyEqual(height(report.ZeroDenominators),1)
         end
 
-        function testShareRejectsMismatchedOperandUnits(tc)
+        function testRatioRejectsMismatchedOperandUnits(tc)
             data = calculationData();
             data.Unit(data.Variable == "B") = "PJ/yr";
             frame = iam.IAMFrame(data);
 
-            tc.verifyError(@() frame.share("A","B","Share"), ...
+            tc.verifyError(@() frame.calculateRatio("A","B","Share"), ...
                 "iam:IAMFrame:IncompatibleUnits")
-            tc.verifyError(@() frame.share("A","B","Share",Convention="percent"), ...
+            tc.verifyError(@() frame.calculateRatio("A","B","Share",Convention="percent"), ...
                 "iam:IAMFrame:IncompatibleUnits")
         end
 
-        function testPercentShareRejectsScalingOverflow(tc)
+        function testRatioAllowsNegativeAndGreaterThanOneValues(tc)
+            data = calculationData();
+            data = data(1:4,:);
+            data.Value = [-2;4;12;6];
+            frame = iam.IAMFrame(data);
+
+            fraction = frame.calculateRatio("A","B","Ratio");
+            percent = frame.calculateRatio("A","B","Ratio",Convention="percent");
+
+            tc.verifyEqual(sort(fraction.toTable().Value),[-0.5;2],AbsTol=1e-12)
+            tc.verifyEqual(sort(percent.toTable().Value),[-50;200],AbsTol=1e-12)
+        end
+
+        function testPercentRatioRejectsScalingOverflow(tc)
             data = calculationData();
             data = data(1:2,:);
             data.Value = [realmax/2;1];
             frame = iam.IAMFrame(data);
 
-            tc.verifyError(@() frame.share("A","B","Share",Convention="percent"), ...
+            tc.verifyError(@() frame.calculateRatio("A","B","Share",Convention="percent"), ...
                 "iam:IAMFrame:CalculationOverflow")
         end
 
@@ -897,7 +927,7 @@ classdef tIAMFrame < matlab.unittest.TestCase
                 "iam:IAMFrame:IncompatibleUnits")
         end
 
-        function testLoanStressExampleUsesFrameShareAndBaselineMethods(tc)
+        function testLoanStressExampleUsesFrameRatioAndBaselineMethods(tc)
             frame = iam.IAMFrame(marketShareData());
 
             shocks = computeShocks(frame,"Baseline","Policy","Total","Sector");

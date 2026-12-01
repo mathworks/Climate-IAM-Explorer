@@ -2,9 +2,9 @@ classdef IAMFrame
     %IAMFrame - Store annual observations and scenario annotations
     %   FRAME = iam.IAMFrame() creates an empty annual frame.
     %
-    %   FRAME = iam.IAMFrame(DATA) constructs a frame from timeseries objects
-    %   or a long table with Model, Scenario, Variable, Region, Unit, Year,
-    %   and Value columns.
+    %   FRAME = iam.IAMFrame(DATA) constructs a frame from IAMTimeseries
+    %   objects or a long table with Model, Scenario, Variable, Region, Unit,
+    %   Year, and Value columns.
     %
     %   FRAME = iam.IAMFrame(...,RunInfo=TABLE) also attaches source metadata.
     %
@@ -18,23 +18,23 @@ classdef IAMFrame
     %   An empty Unit string means unknown. Unsupported columns are rejected.
     %
     %   IAMFrame functions:
-    %       toTable     - Return long-format observations
-    %       meta        - Return keyed local annotations
-    %       setMeta     - Set annotations without changing observations
-    %       filter      - Select observations by coordinates or metadata
-    %       append      - Merge observations, annotations, and provenance
-    %       convertUnit - Convert values with an explicit or common factor
-    %       calculate   - Align and calculate named variables
-    %       share       - Calculate a fraction or percentage share
+    %       toTable         - Return long-format observations
+    %       getMetadata     - Return keyed local annotations
+    %       setMetadata     - Update annotations without changing observations
+    %       filter          - Select observations by coordinates or metadata
+    %       append          - Merge observations, annotations, and provenance
+    %       convertUnit     - Convert values with an explicit or common factor
+    %       calculate       - Align and calculate named variables
+    %       calculateRatio  - Calculate a fraction or percentage ratio
     %       compareBaseline - Compare one scenario with a baseline
-    %       requireData - Check required coordinate combinations
-    %       validate    - Check bounds and report unchecked evidence
-    %       categorize  - Label scenarios using a bounds check
-    %       summary     - Summarize series identities and year counts
-    %       head        - Return the first observation rows
-    %       tail        - Return the last observation rows
-    %       timeseries  - Return a wide table
-    %       toTimeseries - Convert to plotting-compatible series
+    %       checkCoverage   - Check required coordinate combinations
+    %       checkBounds     - Check bounds and report unchecked evidence
+    %       categorize      - Label scenarios using a bounds check
+    %       summary         - Summarize series identities and year counts
+    %       head            - Return the first observation rows
+    %       tail            - Return the last observation rows
+    %       unstack         - Return a table with annual year columns
+    %       toTimeseries    - Convert to plotting-compatible series
     %
     %   IAMFrame properties:
     %       RunInfo     - Provider metadata and source provenance
@@ -47,7 +47,7 @@ classdef IAMFrame
     %       RunIds      - Source run IDs
     %       Years       - Annual years
     %
-    %   See also table, iam.IAMTimeseries
+    %   See also TABLE, iam.IAMTimeseries
 
     properties (Access = private)
         Data table
@@ -133,35 +133,40 @@ classdef IAMFrame
         end
 
         function tb = toTable(obj)
+            %toTable - Return long-format annual observations
+            %   T = toTable(OBJ) returns the stored observation table with
+            %   one row per annual observation.
+            %
+            %   See also UNSTACK, toTimeseries
             tb = obj.Data;
         end
 
-        function tb = meta(obj)
-            %META - Return local scenario annotations
-            %   T = META(OBJ) returns annotations keyed by Model, Scenario,
-            %   and Version. Provider metadata remains in OBJ.RunInfo.
+        function tb = getMetadata(obj)
+            %getMetadata - Return local scenario annotations
+            %   T = getMetadata(OBJ) returns annotations keyed by Model,
+            %   Scenario, and Version. Provider metadata remains in OBJ.RunInfo.
             %
-            %   See also setMeta, filter
+            %   See also setMetadata, FILTER
             tb = obj.LocalMetadata;
             if isempty(tb.Properties.VariableNames)
                 tb = normalizeLocalMetadata(tb,obj.Data);
             end
         end
 
-        function out = setMeta(obj, metadata)
-            %setMeta - Set annotations for selected scenario identities
-            %   OUT = setMeta(OBJ,METADATA) assigns columns from a keyed
+        function out = setMetadata(obj, metadata)
+            %setMetadata - Set annotations for selected scenario identities
+            %   OUT = setMetadata(OBJ,METADATA) assigns columns from a keyed
             %   table. Supplied missing values clear previous annotations.
             %   Other scenarios and columns remain unchanged.
             %
-            %   See also meta, filter
+            %   See also getMetadata, FILTER
             arguments
                 obj
                 metadata table
             end
             [updates, supplied] = normalizeLocalMetadata(metadata, obj.Data);
             out = obj;
-            out.LocalMetadata = obj.meta();
+            out.LocalMetadata = obj.getMetadata();
             names = string(updates.Properties.VariableNames);
             for name = names(4:end)
                 incoming = updates.(name);
@@ -187,7 +192,7 @@ classdef IAMFrame
             %   The input frame is unchanged. All rows with SOURCEUNIT are
             %   converted; other rows retain their values and units.
             %
-            %   See also calculate, share
+            %   See also calculate, calculateRatio
             arguments
                 obj
                 sourceUnit {mustBeTextScalar}
@@ -231,7 +236,7 @@ classdef IAMFrame
             data.Unit(selected) = targetUnit;
             provenance = obj.Provenance;
             provenance.Unit(provenance.Unit == sourceUnit) = targetUnit;
-            out = iam.IAMFrame(data,RunInfo=obj.RunInfo,Metadata=obj.meta(), ...
+            out = iam.IAMFrame(data,RunInfo=obj.RunInfo,Metadata=obj.getMetadata(), ...
                 Provenance=provenance);
         end
 
@@ -252,7 +257,7 @@ classdef IAMFrame
             %   Unavailable results are NaN. OUT contains only derived rows;
             %   the input frame is unchanged.
             %
-            %   See also convertUnit, share, compareBaseline
+            %   See also convertUnit, calculateRatio, compareBaseline
             arguments
                 obj
                 leftVariable {mustBeTextScalar}
@@ -274,17 +279,23 @@ classdef IAMFrame
                 rightVariable,outputVariable,Unit=outputUnit);
         end
 
-        function [out, report] = share(obj, numeratorVariable, ...
+        function [out, report] = calculateRatio(obj, numeratorVariable, ...
                 denominatorVariable, outputVariable, opts)
-            %share - Calculate an identity-aligned variable share
-            %   [OUT,REPORT] = share(OBJ,NUMERATOR,DENOMINATOR,OUTPUT,...)
-            %   returns a unitless fraction by default. Convention="percent"
-            %   scales that result to the 0-to-100 percentage convention.
+            %calculateRatio - Calculate an identity-aligned variable ratio
+            %   OUT = calculateRatio(OBJ,NUMERATOR,DENOMINATOR,OUTPUT)
+            %   divides two variables with identical known units, aligned by
+            %   model, scenario, version, region, and year. The result uses
+            %   the unit label "fraction" and contains only derived rows.
             %
-            %   REPORT identifies missing operands and zero denominators.
-            %   OUT contains only share rows. The input frame is unchanged.
+            %   OUT = calculateRatio(...,Convention="percent") multiplies
+            %   the ratio by 100 and uses the unit label "%". Ratios can be
+            %   negative or exceed one; percentages can exceed 100.
             %
-            %   See also calculate, convertUnit
+            %   [OUT,REPORT] = calculateRatio(...) also identifies missing
+            %   operands and zero denominators. Unavailable results are NaN.
+            %   The input frame is unchanged.
+            %
+            %   See also CALCULATE, convertUnit
             arguments
                 obj
                 numeratorVariable {mustBeTextScalar}
@@ -327,7 +338,7 @@ classdef IAMFrame
             %   REPORT identifies missing operands and zero baselines. The
             %   result contains only comparison rows. The input is unchanged.
             %
-            %   See also calculate, share
+            %   See also calculate, calculateRatio
             arguments
                 obj
                 targetScenario {mustBeTextScalar}
@@ -413,17 +424,20 @@ classdef IAMFrame
                 zeroBaseline,nnz(computable));
         end
 
-        function [report, out] = requireData(obj, opts)
-            %requireData - Check required observation combinations
-            %   REPORT = requireData(OBJ,Name=Value) checks combinations of
-            %   variables, regions, units, and years for every scenario.
-            %   NaN observations do not satisfy a requirement.
+        function [report, out] = checkCoverage(obj, opts)
+            %checkCoverage - Check required observation combinations
+            %   REPORT = checkCoverage(OBJ,Name=Value) checks every requested
+            %   combination of variables, regions, units, and years for each
+            %   model/scenario/version in scope. Specify at least one required
+            %   coordinate. Omitted coordinates are unrestricted.
+            %   Missing rows or NaN values produce Failed in the report;
+            %   an empty scope produces NotChecked. Missing data does not throw.
             %
-            %   [REPORT,OUT] = requireData(...,ExcludeOnFail=true) also
+            %   [REPORT,OUT] = checkCoverage(...,ExcludeOnFail=true) also
             %   records Excluded flags in a new frame. Filter selects the
             %   scenario scope; required coordinates are separate options.
             %
-            %   See also validate, categorize, filter
+            %   See also checkBounds, CATEGORIZE, FILTER
             arguments
                 obj
                 opts.variables (1,:) string = strings(1,0)
@@ -500,18 +514,22 @@ classdef IAMFrame
             end
         end
 
-        function [report, out] = validate(obj, opts)
-            %VALIDATE - Check bounds on selected observations
-            %   REPORT = VALIDATE(OBJ,Name=Value) checks inclusive LowerBound
-            %   and UpperBound values. Filter selects scenarios and evidence.
-            %   Missing evidence produces NotChecked rather than Passed.
+        function [report, out] = checkBounds(obj, opts)
+            %checkBounds - Check bounds on selected observations
+            %   REPORT = checkBounds(OBJ,Name=Value) checks existing selected
+            %   observations against inclusive LowerBound and UpperBound
+            %   limits. Filter selects scenarios and observations to check.
+            %   A violated bound produces Failed. Otherwise, selected NaN
+            %   values or no selected observations produce NotChecked.
+            %   Absent rows are not detected: use checkCoverage to require
+            %   every requested coordinate combination.
             %
-            %   [REPORT,OUT] = VALIDATE(...,ExcludeOnFail=true) also records
+            %   [REPORT,OUT] = checkBounds(...,ExcludeOnFail=true) also records
             %   Excluded as one for Failed, zero for Passed, and NaN for
             %   NotChecked. Earlier exclusions remain set until explicitly
             %   cleared. The input frame remains unchanged.
             %
-            %   See also requireData, categorize, filter
+            %   See also checkCoverage, CATEGORIZE, FILTER
             arguments
                 obj
                 opts.LowerBound (1,1) {mustBeNumeric,mustBeReal} = -Inf
@@ -550,7 +568,7 @@ classdef IAMFrame
             %   [OUT,REPORT] = CATEGORIZE(...) also returns the validation
             %   report. Scenarios outside Filter's scope remain unchanged.
             %
-            %   See also validate, requireData, setMeta
+            %   See also checkBounds, checkCoverage, setMetadata
             arguments
                 obj
                 name {mustBeTextScalar}
@@ -569,13 +587,13 @@ classdef IAMFrame
                 error("iam:IAMFrame:ReservedMetadataName", ...
                     "Use a local category name that does not shadow provider metadata.")
             end
-            report = obj.validate(LowerBound=opts.LowerBound, ...
+            report = obj.checkBounds(LowerBound=opts.LowerBound, ...
                 UpperBound=opts.UpperBound,Filter=opts.Filter);
             annotations = report.Scenarios(:,{'Model','Scenario','Version'});
             labels = repmat(string(missing),height(annotations),1);
             labels(report.Scenarios.Status == "Passed") = value;
             annotations.(name) = labels;
-            out = obj.setMeta(annotations);
+            out = obj.setMetadata(annotations);
         end
 
         function tb = summary(obj)
@@ -610,7 +628,7 @@ classdef IAMFrame
             %   Use the metadata name-value argument to filter local scenario
             %   metadata along with the observations.
             %
-            %   See also meta, setMeta.
+            %   See also getMetadata, setMetadata
             arguments
                 obj
                 nvp.strict (1,1) logical = false
@@ -642,13 +660,13 @@ classdef IAMFrame
 
             if ~isempty(fieldnames(nvp.metadata))
                 idx = idx & matchFrameMetadata(obj.Data, obj.RunInfo, ...
-                    obj.meta(), nvp.metadata, nvp.strict);
+                    obj.getMetadata(), nvp.metadata, nvp.strict);
             end
 
             data = obj.Data(idx, :);
             provenance = subsetProvenance(obj.Provenance,data);
             runInfo = subsetRunInfo(obj.RunInfo, data,provenance);
-            localMetadata = subsetLocalMetadata(obj.meta(), data);
+            localMetadata = subsetLocalMetadata(obj.getMetadata(), data);
             out = iam.IAMFrame(data, RunInfo=runInfo, Metadata=localMetadata, ...
                 Provenance=provenance);
         end
@@ -687,14 +705,20 @@ classdef IAMFrame
             if ~isempty(sourceRecords)
                 runInfo = mergeRunInfo(runInfo, sourceRecords);
             end
-            localMetadata = mergeRunInfo(obj.meta(), other.meta());
+            localMetadata = mergeRunInfo(obj.getMetadata(), other.getMetadata());
             provenance = [obj.Provenance;other.Provenance];
             out = iam.IAMFrame(data, RunInfo=runInfo, Metadata=localMetadata, ...
                 Provenance=provenance);
         end
 
-        function tb = timeseries(obj)
-
+        function tb = unstack(obj)
+            %UNSTACK - Reshape annual observations into year columns
+            %   T = UNSTACK(OBJ) returns one row per series identity and
+            %   Y<year> columns in ascending year order. Missing combinations
+            %   are NaN. An empty frame returns its empty summary table.
+            %   Metadata and provenance remain on the input frame.
+            %
+            %   See also toTable, toTimeseries, SUMMARY
             if isempty(obj.Data)
                 tb = obj.summary();
                 return
@@ -714,6 +738,13 @@ classdef IAMFrame
         end
 
         function ts = toTimeseries(obj)
+            %toTimeseries - Convert annual observations to IAMTimeseries
+            %   TS = toTimeseries(OBJ) constructs an iam.IAMTimeseries array
+            %   with sorted annual dates, retaining source records, local
+            %   annotations, and provenance. An empty frame returns
+            %   iam.IAMTimeseries.empty().
+            %
+            %   See also toTable, UNSTACK, iam.IAMTimeseries
             if isempty(obj.Data)
                 ts = iam.IAMTimeseries.empty();
                 return
@@ -744,7 +775,7 @@ classdef IAMFrame
             starts = find([true; diff(g) ~= 0]);
             stops  = [starts(2:end) - 1; numel(g)];
 
-            metadata = obj.meta();
+            metadata = obj.getMetadata();
             if isempty(obj.Provenance)
                 % Regions and variables from one run share the same metadata.
                 runKeys = uniqueKeys(:, {'Model','Scenario','RunId','Version'});
@@ -815,7 +846,7 @@ classdef IAMFrame
                 paired = leftLoc > 0 & rightLoc > 0;
                 if any(left.Unit(leftLoc(paired)) ~= right.Unit(rightLoc(paired)))
                     error("iam:IAMFrame:IncompatibleUnits", ...
-                        "Share operands must use identical units.")
+                        "Ratio operands must use identical units.")
                 end
             end
             validateDerivedLabels(leftVariable,rightVariable,outputVariable,outputUnit)
@@ -992,7 +1023,7 @@ for i = 1:numel(sources)
     end
     pieces{i} = [links;fresh];
     runInfo = mergeRunInfo(runInfo,subsetRunInfo(sources{i}.RunInfo,parent,old));
-    metadata = mergeRunInfo(metadata,subsetLocalMetadata(sources{i}.meta(),data));
+    metadata = mergeRunInfo(metadata,subsetLocalMetadata(sources{i}.getMetadata(),data));
 end
 provenance = vertcat(pieces{:});
 known = ~isnan(provenance.SourceRunId);
@@ -2138,11 +2169,11 @@ annotations = summary(:,{'Model','Scenario','Version'});
 annotations.Excluded = NaN(height(summary),1);
 annotations.Excluded(summary.Status == "Passed") = 0;
 annotations.Excluded(summary.Status == "Failed") = 1;
-existing = obj.meta();
+existing = obj.getMetadata();
 if ismember("Excluded",string(existing.Properties.VariableNames))
     [~, location] = ismember(identityComparisonTable(annotations(:,1:3)), ...
         identityComparisonTable(existing(:,1:3)),"rows");
     annotations.Excluded(existing.Excluded(location) == 1) = 1;
 end
-out = obj.setMeta(annotations);
+out = obj.setMetadata(annotations);
 end
