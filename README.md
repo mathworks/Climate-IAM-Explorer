@@ -1,139 +1,148 @@
-# Climate Integrated Assessment Models Explorer
+# Climate IAM Explorer
 
 [![Open in MATLAB Online](https://www.mathworks.com/images/responsive/global/open-in-matlab-online.svg)](https://matlab.mathworks.com/open/github/v1?repo=mathworks/Climate-IAM-Explorer&project=matlab.toml)
-[![View Database Explorer for IIASA on File Exchange](https://www.mathworks.com/matlabcentral/images/matlab-file-exchange.svg)](https://www.mathworks.com/matlabcentral/fileexchange/82550-climate-iam-explorer)
-[![MATLAB](https://github.com/mathworks/Database-Explorer-for-IIASA/workflows/MATLAB/badge.svg)](https://mathworks.github.io/Climate-IAM-Explorer/results.html)
+[![View Climate IAM Explorer on File Exchange](https://www.mathworks.com/matlabcentral/images/matlab-file-exchange.svg)](https://www.mathworks.com/matlabcentral/fileexchange/82550-climate-iam-explorer)
+[![MATLAB](https://github.com/mathworks/Climate-IAM-Explorer/actions/workflows/ci.yml/badge.svg)](https://mathworks.github.io/Climate-IAM-Explorer/results.html)
 [![coverage](https://img.shields.io/badge/dynamic/xml?url=https://mathworks.github.io/Climate-IAM-Explorer/coverage.xml&query=round%28//coverage/@line-rate%2A100%29&suffix=%25&label=coverage)](https://mathworks.github.io/Climate-IAM-Explorer/coverage.html)
 
-This repository contains a set of tools to allow users explore integrated assessment models and [**some examples**](https://github.com/mathworks/Climate-IAM-Explorer/tree/main/examples) showcasing how one can use this information in conjunction to financial applications. The models accessible by the tool include the [different datasets](https://iiasa.ac.at/models-tools-data/search?f%5B0%5D=model_format%3A320) hosted by the IIASA Energy program (ENE), but it is extensible to your own custom models. These databases contain a series models that predict the evolution magnitudes including CO2, Energy Prices, and Population among others. Each prediction is based in different climate scenarios established by the model. To understand more about how the different scenarios are built, we recommend visiting the technical documentation for each database. In particular, the links below point the user to the technical documentation for the IAMC1.5 and NGFS datasets.
-</br>
-[Huppmann et al., Nature Climate Change (2018)](https://www.nature.com/articles/s41558-018-0317-4)
-</br>
-[NGFS Climate Scenarios Database](https://www.ngfs.net/en/publications-and-statistics/publications/ngfs-climate-scenarios-central-banks-and-supervisors-phase-v)
+This repository contains tools for exploring integrated assessment model (IAM) results and [examples](examples/README.md) showing how to use this information in financial applications. The tools provide access to the [scenario databases](https://iiasa.ac.at/models-tools-data/search?f%5B0%5D=model_format%3A320) hosted by the IIASA Energy program and can be extended to your own custom models.
 
-Please note that this tool is complementary to the more complete [IIASA Scenario Explorer](https://data.ene.iiasa.ac.at/auth/#/) and the main purpose is to allow getting the data directly into MATLAB.
+These databases contain projections of CO2 emissions, energy prices, population, and other quantities under different climate scenarios. Each scenario describes a possible trajectory based on assumptions about policy, technology, and socioeconomic development. To understand how the scenarios are built and interpret their results, consult the technical documentation for each database. In particular:
 
-The repository mostly consists of two separate tools. A MATLAB API to the [RESTful interface from IIASA](https://documenter.getpostman.com/view/1057691/SWE6Zcmd#a361ba3a-9c0b-47f5-be21-58202dd6c804) 
-and a MATLAB App that provides a graphical interface to that same API.
+- [IAMC 1.5°C scenario resource — Huppmann et al., Nature Climate Change (2018)](https://www.nature.com/articles/s41558-018-0317-4)
+- [NGFS Climate Scenarios Database — Phase V](https://www.ngfs.net/en/publications-and-statistics/publications/ngfs-climate-scenarios-central-banks-and-supervisors-phase-v)
 
-# Table of Contents
-1. [Using the data explorer App](#using-the-data-explorer-app)
-2. [Create a Connection](#creata-a-connection)
-3. [Exploring the databases](#exploring-the-databases)
-4. [Working with the IAM Timeseries](#working-with-the-iiasa-timeseries)
+Climate IAM Explorer complements the [IIASA Scenario Explorer](https://data.ene.iiasa.ac.at/auth/#/) by making scenario data available directly in MATLAB.
 
-## Using the data explorer App
+The toolbox provides two entry points: a MATLAB API to the [IIASA RESTful interface](https://documenter.getpostman.com/view/1057691/SWE6Zcmd#a361ba3a-9c0b-47f5-be21-58202dd6c804) and a MATLAB app with a graphical interface to the same data. Use the app to search and preview trajectories across models, scenarios, and regions, collect results in a workbook, and export selected data to the MATLAB workspace.
 
-The repository contains a MATLAB app that contains a visual interface to some limited access to the API. For a full "dataset" availability using the programmatic way is probably a better alternative. To Launch the app, you only need to run the command below directly into MATLAB.
+![Climate IAM Explorer main Search tab showing scenario search results and an emissions preview](tbx/doc/images/search.png)
 
-    IAMDataExplorer
-    
-The app will load the NGFS scenario by default, but this can be changed at will.
+*Main Search tab with illustrative data.*
 
-## Create a Connection
+## Install and launch
 
-Programmatically, the connection to the IIASA database can be created with a default selected scenario or completely empty. To connect to a specific scenario, please select the product name (e.g. "IXSE_NGFS"), the scheme (e.g. "IXMP Scenario Explorer SPA UI"), the environment (e.g. "ngfs"), or the product name (e.g. "NGFS Scenario Explorer"). For example:
+In MATLAB, open **Add-Ons**, search for **Climate IAM Explorer**, and install it. You can also find the toolbox on [MathWorks File Exchange](https://www.mathworks.com/matlabcentral/fileexchange/82550-climate-iam-explorer).
 
-    c = iam.data.IIASAConnection('ngfs');
+In MATLAB R2026b or later, you can install it from the Command Window:
 
-At any point in time, a user can view all the available environments in the database:
+```matlab
+mpminstall("ClimateIAMExplorer")
+```
 
-    c.getEnvironments()
+Launch the app from the **Apps** tab or run:
 
-## Exploring the databases
+```matlab
+IAMDataExplorer
+```
 
-Although the Connection class allows you to perform various REST calls, the best way to explore a database is to use the environment class:
+An internet connection is needed to browse and download online scenario data. Downloaded data can be analyzed locally in MATLAB.
 
-    e = iam.IAMEnvironment(c)
+## Explore data in the app
 
-This object loads by default all the available Models, Scenarios, Variables, Regions and Runs in the database (not the actual timeseries). For example, you can view all the models by running:
+1. **Connect to a database.** Choose a database on the login page. Use guest access for public data, or sign in with your IIASA account where required. The app initially selects NGFS Phase 5.
+2. **Find the data you need.** Search by model, scenario, variable, and region. Preview the results, or use the filters to inspect a particular model and scenario run.
+3. **Build a workbook.** Send selected results to the workbook to collect data from multiple queries. Select models, scenarios, variables, and regions to compare their trajectories with line or bar charts.
+4. **Continue in MATLAB.** Export selected data or the whole workbook to the workspace as an `iam.IAMFrame` for further analysis.
 
-    head(e.Variables)
-    head(e.Models)
+## Retrieve data with the MATLAB API
 
-The environment also allows you to change the underlying database:
+Use the API to make repeatable queries and work directly with annual observations. Start by connecting to the NGFS Phase 5 database:
 
-    e.changeEnvironment('iamc15');
-    disp(e)
+```matlab
+connection = iam.data.IIASAconnection("ngfs_phase_5");
+environment = iam.IAMEnvironment(connection);
+```
 
-## Query datasets
+### Query and plot time series
 
-There are different options to query and select timeseries within the database:
+`getTimeSeries` retrieves `iam.IAMTimeseries` objects that you can plot directly. For example, compare global CO2 emissions across GCAM scenarios:
 
-### Both Model and Scenario are known
+```matlab
+series = environment.getTimeSeries( ...
+    models="GCAM*", ...
+    variables="Emissions|CO2", ...
+    regions="World", ...
+    strict=true);
 
-In that case, one can request all the information from the database:
-
-    data = e.getTimeSeries('model',"GCAM 5.2",'scenario','Current policies (Hot house world, Rep)')
-
-However, this query can be quite length as there are many different variables and regions that will be requested. Alternatively, the data can be filtered down by "regions" and "variables as:
-
-    ts = e.getTimeSeries('model','AIM/CGE 2.0','scenario','ADVANCE_2020_1.5C-2100','regions','World','Variables','Emissions|CO2')
-
-The data returned by the server is always stored in an array of IAM Timeseries objects. Each of these objects will allow you to automatically plot the data by running:
-
-    ts.plot('LineWidth');
-
-### Query by variable / region:
-
-If neither model or scenario are known, it is also possible to query the data using only the filter values, for example:
-
-    e.changeEnvironment('ngfs');
-
-    ts = e.getTimeSeries('variables',"Emissions|CO", 'regions', "World");
-    [ts.Variable]'
-
-    ts(1:2).plot();
-
-For simplicity, the legend will only plot those variables that are different in each curve. For example, the previous plot have equal model, scenario, run, and region. So the legend only reports the different variable.
-
-### Strict versus relaxed queries
-
-By default, the queries will report any partial match to the dataset you enter. For example, the previous query returned all variables containing Emissions|CO. However, if we wanted a strict match to our inputs we could run:
-
-    ts = e.getTimeSeries('variables',"Emissions|CO", 'regions', "World", 'strict',true);
-    ts(1:2).plot();
-
-### Filtering variables
-
-The getTimeSeries only accepts a single "strict" command. However, we can still manually filter our results by running:
-
-    e.filterVariables('emissions',false)
-    e.filterVariables('Emissions|CO',true)
-
-This same process can be done with regions
-
-    e.filterRegions('japan',false)
-    e.filterRegions('State of Japan',true)
-
-and with model/scenarios to find out exact runs:
-
-    runs = e.filterRuns('models', "GCAM", 'scenarios', "immediate", 'strict', false);
-    e.RunList(ismember(e.RunList.run_id,runs),1:8)
-
-## Working with the IAM Timeseries
-
-### Plotting Data
-
-A stack of IAMTimeseries objects can be plot in two main ways: line and bar plots. All plotting functions have two outputs: the array of graphics objects, and the legend.
-
-#### Line Plots
-
-The data in the object can be plotted as a set of line plots. The plot function accepts the exact same options as the standard plot function in MATLAB. For example:
-
+if ~isempty(series)
     figure;
-    ts(1:2).plot('LineWidth',2);
+    plot(series, LineWidth=1.5);
+end
+```
 
-#### Bar Plots
+`strict=true` selects exact names while still allowing wildcard patterns such as `GCAM*`. The default is case-insensitive substring matching. Available models, scenarios, and variables depend on the database; inspect `environment.Models`, `environment.Scenarios`, and `environment.Variables` to discover them. Use `connection.getEnvironments()` to list databases.
 
-Alternatively, the data in the object can also be plotted as a set of bar plots. The bar funciton accepts the exact same options as the standard bar function in MATLAB.
+### Analyze a dataset with IAMFrame
 
-    figure;
-    [~,l] = ts(1).bar();
-    l.Location = 'northeast';
+`getFrame` retrieves an `iam.IAMFrame` for selecting, calculating, and validating annual observations. Model, scenario, region, variable, unit, and version labels stay attached to the data. Use `meta="all"` to include available provider metadata:
 
-One useful utility consists in making a stack plot of several data. For example:
+```matlab
+electricityVariables = ["Secondary Energy|Electricity", ...
+    "Secondary Energy|Electricity|Solar"];
+frame = environment.getFrame( ...
+    models="GCAM*", variables=electricityVariables, ...
+    regions="World", meta="all", strict=true);
 
-    figure;
-    [h,l] = bar(ts(1:2),'stacked');
-    l.Location = 'northeast';
+frame.summary()
+frame.RunInfo
+```
+
+For example, select 2030 and 2050, check that both electricity variables are available, convert their units, and calculate solar's share of global electricity generation:
+
+```matlab
+energy = frame.filter(years=[2030 2050]);
+
+% Check that each scenario has both variables in both years.
+coverage = energy.checkCoverage( ...
+    variables=electricityVariables, years=[2030 2050]);
+coverage.MissingRequirements
+
+energy = energy.convertUnit("EJ/yr", "PJ/yr");
+[solarShare, ratioReport] = energy.calculateRatio( ...
+    "Secondary Energy|Electricity|Solar", ...
+    "Secondary Energy|Electricity", "Solar share", ...
+    Convention="percent");
+solarShare.head()
+```
+
+The calculation aligns observations by model, scenario, version, region, and year. Missing operands and zero denominators produce `NaN` and are recorded in `ratioReport`; coverage reports identify missing observations and values.
+
+You can also attach local scenario annotations based on value checks, then select scenarios by metadata. Here, `categorize` labels scenarios whose available solar shares pass a 0–100% bounds check:
+
+```matlab
+[tagged, bounds] = solarShare.categorize( ...
+    "ShareCheck", "Within bounds", LowerBound=0, UpperBound=100);
+bounds.Violations
+
+accepted = tagged.filter( ...
+    metadata=struct(ShareCheck="Within bounds"), strict=true);
+accepted.getMetadata()
+```
+
+Filtering, conversions, calculations, and annotations return new frames. Derived observations retain links to their sources in `Provenance`. Other operations include combining datasets with `append`, named arithmetic with `calculate`, and scenario comparisons with `compareBaseline`. See the [IAMFrame guide](tbx/doc/IAMFrame.md) for the full workflow and reporting options.
+
+## Guides and API reference
+
+Run `IAMdoc` in MATLAB to open the installed documentation. The same guides are available in this repository:
+
+| Guide | What it covers |
+|---|---|
+| [Getting started](tbx/doc/index.md) | Toolbox overview and a typical workflow. |
+| [Connect to IIASA](tbx/doc/IIASAconnection.md) | Database selection, guest access, credentials, and connection options. |
+| [Explore an IAM database](tbx/doc/IAMEnvironment.md) | Catalogue discovery, run metadata, filtering, and data retrieval. |
+| [Work with annual IAM data](tbx/doc/IAMFrame.md) | Data selection, metadata, calculations, unit conversion, and validation. |
+| [Work with IAM time series](tbx/doc/IAMTimeseries.md) | Series inspection, conversion, plotting, and calculations. |
+
+## Financial applications
+
+The [examples](examples/README.md) show how climate data can support financial analysis:
+
+- [Loan portfolio climate stress testing](examples/Loan%20Portfolio%20Climate%20Stress%20Test/README.md): derive energy-sector market-share shocks from IAM scenarios and assess their effects on infrastructure loans.
+- [Pricing weather derivatives](examples/Pricing%20Weather%20Derivatives/README.md): retrieve temperature data, model and simulate temperature dynamics, and calculate heating degree days for weather derivatives.
+
+## Support and license
+
+Report bugs and request features through [GitHub Issues](https://github.com/mathworks/Climate-IAM-Explorer/issues). See the published [test results](https://mathworks.github.io/Climate-IAM-Explorer/results.html) and [coverage report](https://mathworks.github.io/Climate-IAM-Explorer/coverage.html) for automated checks.
+
+The toolbox is distributed under the [license](license.txt) included in this repository. Data providers' terms apply to their datasets.

@@ -1,46 +1,32 @@
 classdef IAMTimeseries
-% IAMTimeseries Timeseries container for Integrated Assessment Model data
-%
-% IAMTimeseries stores time series data from Integrated Assessment Models
-% (IAMs) along with metadata such as model, scenario, variable, region,
-% unit, run id and version. Each element of an IAMTimeseries array
-% contains a timetable in the `Values` property with a Year time vector.
-%
-% Construction
-%   obj = IAMTimeseries(Data)
-%     Construct an array of IAMTimeseries objects from a struct or object
-%     array `Data` that contains fields: model, scenario, variable,
-%     region, unit, runId, version, years (datetime vector), values
-%     (numeric vector or timetable).
-%     Optional RunInfo, Metadata, and Provenance tables are retained when
-%     converting between frames and timeseries.
-%
-% Conversion and Display
-%   tt = toTable(obj)     - Convert synchronized Values to a timetable
-%   frame = toFrame(obj)  - Convert to an iam.IAMFrame object
-%   out = convertUnit(obj,source,target) - Convert declared units
-%   out = calculate(obj,left,op,right,name,Unit=unit) - Named calculation
-%   out = share(obj,numerator,denominator,name) - Calculate a share
-%   out = compareBaseline(obj,target,baseline,var,name) - Compare scenarios
-%   [h,l] = plot(obj, ...) - Plot the series; returns plot handles and legend
-%   [h,l] = bar(obj, ...)  - Bar chart of the series
-%
-% Metadata and Utilities
-%   tb = summary(obj)      - Return a table summarizing the array
-%   lst = getRunList(obj)  - Return a table listing model/run metadata
-%   uniqueRegions(obj), uniqueVariables(obj), uniqueModels(obj),
-%   uniqueScenarios(obj)  - Return unique values for those fields
-%   labels = legendLabels(obj) - Compact labels for varying series fields
-%
-% Arithmetic
-%   r = plus(obj1,obj2)    - Add series with matching identities
-%   r = minus(obj1,obj2)   - Subtract series with matching identities
-%   r = times(obj1,obj2)   - Multiply series with matching identities
-%   r = rdivide(obj1,obj2) - Divide series with matching identities
-%   Operators synchronize annual dates and preserve scenario labels. Use
-%   calculate for named operations between different variables.
-%
-% See also TIMETABLE, SYNCHRONIZE
+    %IAMTimeseries - Store annual Integrated Assessment Model series
+    %   OBJ = IAMTimeseries(DATA) constructs an array from a struct array
+    %   with model, scenario, variable, region, unit, runId, version, years,
+    %   and values fields. Years are annual numbers; values is a timetable
+    %   with annual datetime row times and one numeric value column.
+    %   Optional RunInfo, Metadata, and Provenance tables are retained when
+    %   converting between frames and series.
+    %
+    %   IAMTimeseries functions:
+    %       toTimetable     - Synchronize Values into a timetable
+    %       toFrame         - Convert to an iam.IAMFrame object
+    %       convertUnit     - Convert declared units
+    %       calculate       - Calculate named variables
+    %       calculateRatio  - Calculate a fraction or percentage ratio
+    %       compareBaseline - Compare scenarios
+    %       plot, bar       - Draw series and return chart and legend handles
+    %       summary         - Summarize the array
+    %       getRunList      - List series and run identities
+    %       uniqueRegions, uniqueVariables, uniqueModels, uniqueScenarios
+    %                       - Return distinct identity labels
+    %       legendLabels    - Return compact labels for varying series fields
+    %       plus, minus, times, rdivide
+    %                       - Combine series with matching identities
+    %
+    %   Arithmetic operators synchronize annual dates and preserve scenario
+    %   labels. Use CALCULATE for named operations between different variables.
+    %
+    %   See also TIMETABLE, SYNCHRONIZE, iam.IAMFrame
 
 % Copyright 2020-2026 The MathWorks, Inc.
 
@@ -100,7 +86,12 @@ classdef IAMTimeseries
 
         end
 
-        function tt = toTable(obj)
+        function tt = toTimetable(obj)
+            %toTimetable - Synchronize annual series values into a timetable
+            %   TT = toTimetable(OBJ) synchronizes the Values timetables by
+            %   their row times, using NaN for missing numeric observations.
+            %
+            %   See also toFrame, SYNCHRONIZE
             tt = synchronize(obj.Values);
         end
 
@@ -151,13 +142,20 @@ classdef IAMTimeseries
             out = calculated.toTimeseries();
         end
 
-        function [out, report] = share(obj, numeratorVariable, ...
+        function [out, report] = calculateRatio(obj, numeratorVariable, ...
                 denominatorVariable, outputVariable, opts)
-            %share - Calculate a fraction or percentage timeseries
-            %   [OUT,REPORT] = share(OBJ,NUMERATOR,DENOMINATOR,OUTPUT,...)
-            %   returns fractions or Convention="percent" values.
+            %calculateRatio - Calculate a fraction or percentage ratio
+            %   OUT = calculateRatio(OBJ,NUMERATOR,DENOMINATOR,OUTPUT)
+            %   divides variables with identical known units, returning
+            %   identity-aligned fraction series.
             %
-            %   See also iam.IAMFrame/share
+            %   OUT = calculateRatio(...,Convention="percent") multiplies
+            %   the ratio by 100. Ratios are not restricted to zero through one.
+            %
+            %   [OUT,REPORT] = calculateRatio(...) also reports missing
+            %   operands and zero denominators as in iam.IAMFrame.
+            %
+            %   See also iam.IAMFrame/calculateRatio
             arguments
                 obj
                 numeratorVariable {mustBeTextScalar}
@@ -166,7 +164,7 @@ classdef IAMTimeseries
                 opts.Convention {mustBeTextScalar} = "fraction"
             end
             frame = obj.toFrame();
-            [calculated,report] = frame.share(numeratorVariable, ...
+            [calculated,report] = frame.calculateRatio(numeratorVariable, ...
                 denominatorVariable,outputVariable,Convention=opts.Convention);
             out = calculated.toTimeseries();
         end
@@ -375,7 +373,7 @@ for i = 1:numel(left)
     derived = iam.IAMFrame.fromCalculation({leftFrame,rightFrame},output, ...
         {leftData(leftGroup == i,:),rightData(rightGroup == j,:)},{},["left","right"]);
     entry.RunInfo = derived.RunInfo;
-    entry.Metadata = derived.meta();
+    entry.Metadata = derived.getMetadata();
     entry.Provenance = derived.Provenance;
     data(i) = entry;
 end
