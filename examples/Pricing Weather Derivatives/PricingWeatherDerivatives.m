@@ -1,7 +1,7 @@
 %[text] %[text:anchor:T_844C0FF9] # Pricing Weather Derivatives
 %[text] **Ken Deeley and Edu Benet Cerda, MathWorks**
 %[text] This script demonstrates a workflow for pricing weather derivatives based on historical observed temperature data. The actual code can be found at:
-%[text] [Climate-IAM-Explorer/examples at master · mathworks/Climate-IAM-Explorer (github.com)](https://github.com/mathworks/Climate-IAM-Explorer/tree/master/examples)
+%[text] [Climate-IAM-Explorer/examples at main · mathworks/Climate-IAM-Explorer (github.com)](https://github.com/mathworks/Climate-IAM-Explorer/tree/main/examples)
 %[text] Topics include:
 %[text] - Estimating deterministic trends in a time series
 %[text] - Analysis of seasonality
